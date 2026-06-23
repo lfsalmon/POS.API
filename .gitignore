@@ -1,0 +1,36 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.sln.docstates
+*.userprefs
+*.csproj.user
+*.DotSettings.user
+
+## Visual Studio
+.vs/
+*.sln.ide
+
+## JetBrains Rider
+.idea/
+*.sln.iml
+
+## Logs
+Logs/
+*.log
+
+## Secrets & config
+appsettings.*.local.json
+appsettings.*.Development.json
+appsettings.Development.json
+secrets.json
+
+## Build outputs
+packages/
+*.nupkg
+
+## OS
+Thumbs.db
+.DS_Store
+desktop.ini
