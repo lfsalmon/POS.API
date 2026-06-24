@@ -26,7 +26,10 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
         {
             if (dto.Status == SaleStatus.PENDING)
             {
-                var existingPending = await _saleRepository.GetPendingByTableIdAsync(dto.TableID);
+                if (dto.TableID is null)
+                    return OperationResult<SaleDto>.Failure("Debe seleccionar una mesa para crear una venta pendiente.");
+
+                var existingPending = await _saleRepository.GetPendingByTableIdAsync(dto.TableID.Value);
                 if (existingPending is not null)
                 {
                     return OperationResult<SaleDto>.Failure(
@@ -34,7 +37,7 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
                         "Debe finalizarla antes de crear una nueva.");
                 }
 
-                var tableEntity = await _tableRepository.GetEntityByIdAsync(dto.TableID);
+                var tableEntity = await _tableRepository.GetEntityByIdAsync(dto.TableID.Value);
                 if (tableEntity is null)
                 {
                     return OperationResult<SaleDto>.Failure(
@@ -62,11 +65,14 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
             if (existingSale.Status == SaleStatus.PENDING &&
                 (dto.Status == SaleStatus.PAID || dto.Status == SaleStatus.CLOSEDBYUSER))
             {
-                var tableId = dto.TableID == Guid.Empty ? existingSale.TableID : dto.TableID;
-                var tableEntity = await _tableRepository.GetEntityByIdAsync(tableId);
-                if (tableEntity is not null)
+                var tableId = dto.TableID is null || dto.TableID == Guid.Empty ? existingSale.TableID : dto.TableID;
+                if (tableId.HasValue)
                 {
-                    tableEntity.TableStatus = TableStatus.Available;
+                    var tableEntity = await _tableRepository.GetEntityByIdAsync(tableId.Value);
+                    if (tableEntity is not null)
+                    {
+                        tableEntity.TableStatus = TableStatus.Available;
+                    }
                 }
             }
 

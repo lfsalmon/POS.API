@@ -12,8 +12,8 @@ public class Sale
     public decimal Tax { get; set; }
     public decimal Total { get; set; }
     public string? PaymentMethod { get; set; }
-    public virtual Tables Table { get; set; }
-    public Guid TableId { get; set; }
+    public virtual Tables? Table { get; set; }
+    public Guid? TableId { get; set; }
     public SaleStatus Status { get; set; } = SaleStatus.PENDING;
     public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedDate { get; set; }

@@ -200,7 +200,7 @@ namespace POS.Data.Context.Migraciones
                     b.Property<decimal>("Subtotal")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<Guid>("TableId")
+                    b.Property<Guid?>("TableId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Tax")
@@ -397,8 +397,7 @@ namespace POS.Data.Context.Migraciones
                     b.HasOne("POS.Domain.Models.Tables", "Table")
                         .WithMany("Sales")
                         .HasForeignKey("TableId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("POS.Domain.Models.User", "User")
                         .WithMany("Sales")

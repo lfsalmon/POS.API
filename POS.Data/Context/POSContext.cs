@@ -56,15 +56,13 @@ public class POSContext : DbContext
         modelBuilder.Entity<SaleDetail>()
             .HasOne(sd => sd.Product).WithMany(p => p.SaleDetails).HasForeignKey(sd => sd.ProductId);
 
-        modelBuilder.Entity<Tables>()
-            .HasMany(s => s.Sales).WithOne(x => x.Table).HasForeignKey(s => s.TableId);
-
         modelBuilder.Entity<Sale>()
             .Property(s => s.Folio)
             .UseIdentityColumn();
 
         modelBuilder.Entity<Sale>()
-            .HasOne(rp => rp.Table).WithMany(p => p.Sales).HasForeignKey(rp => rp.TableId);
+            .HasOne(rp => rp.Table).WithMany(p => p.Sales).HasForeignKey(rp => rp.TableId)
+            .OnDelete(DeleteBehavior.SetNull);
 
 
         modelBuilder.Entity<Sale>()

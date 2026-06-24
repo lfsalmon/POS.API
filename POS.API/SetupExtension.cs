@@ -93,6 +93,7 @@ public static class SetupExtension
         builder.Services.AddScoped<ISettingsRepository, SettingsRepository>();
         builder.Services.AddScoped<IUserRepository, UserRepository>();
         builder.Services.AddScoped<ISalesPageRepository, SalesPageRepository>();
+        builder.Services.AddScoped<IGenericRepository<Category, CategoryDto>, CategoryRepository>();
         builder.Services.AddScoped<ITablesRepository, TablesRepository>();
         builder.Services.AddScoped<ISaleRepository, SaleRepository>();
         
@@ -247,11 +248,16 @@ public static class SetupExtension
                     { new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ74eTmnCARpDqlcUNNi_dEorb_92P9TYNoWmre5vy97pcXJbdhNSf07Gik&s=10", Code = "Torta10", Name = "Mega Chipotle", Description = "Sample2", Price = 220m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
                     //Bebidas
 
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTY0IigfhklUdruWte1-IJdT2TuYB4rSj4bwao_bMIyTA&s=10", Code = "Coca cola", Name = "Another Product", Description = "Sample2", Price = 20m, Cost = 12m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTY0IigfhklUdruWte1-IJdT2TuYB4rSj4bwao_bMIyTA&s=10", Code = "Coca cola", Name = "Another Product", Description = "Sample2", Price = 20m, Cost = 12m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTY0IigfhklUdruWte1-IJdT2TuYB4rSj4bwao_bMIyTA&s=10", Code = "Coca cola", Name = "Another Product", Description = "Sample2", Price = 20m, Cost = 12m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTY0IigfhklUdruWte1-IJdT2TuYB4rSj4bwao_bMIyTA&s=10", Code = "Coca cola", Name = "Another Product", Description = "Sample2", Price = 20m, Cost = 12m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTY0IigfhklUdruWte1-IJdT2TuYB4rSj4bwao_bMIyTA&s=10", Code = "Coca cola", Name = "Another Product", Description = "Sample2", Price = 20m, Cost = 12m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }}
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1554866585-cd94860890b7?w=400", Code = "BEB01", Name = "Coca-Cola (Lata)", Description = "Refresco de cola 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1629203851122-3726ec8cb81e?w=400", Code = "BEB02", Name = "Coca-Cola (Botella)", Description = "Refresco de cola 600ml", Price = 28m, Cost = 14m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1624517452488-0482c42d1b0a?w=400", Code = "BEB03", Name = "Sprite", Description = "Refresco de limón 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1621266873109-3b15303defb6?w=400", Code = "BEB04", Name = "Fanta Naranja", Description = "Refresco de naranja 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://www.los-mexicanos.es/wp-content/uploads/2025/02/horchata-agua-fresca-mexicana-300x300.jpg", Code = "BEB05", Name = "Agua de Horchata", Description = "Agua fresca de horchata 500ml", Price = 25m, Cost = 5m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://www.los-mexicanos.es/wp-content/uploads/2020/05/agua-de-jamaica-receta-300x300.jpg", Code = "BEB06", Name = "Agua de Jamaica", Description = "Agua fresca de jamaica 500ml", Price = 25m, Cost = 5m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1608271451701-3ea2c02cb7b1?w=400", Code = "BEB07", Name = "Jarritos Mandarina", Description = "Refresco de mandarina 600ml", Price = 22m, Cost = 11m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://jarritos.com/wp-content/uploads/2024/11/large_jarritos-grapefruit_24ct_can_front.jpg", Code = "BEB08", Name = "Jarritos Toronja", Description = "Refresco de toronja 600ml", Price = 22m, Cost = 11m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1608889825205-6d5c5809f18d?w=400", Code = "BEB09", Name = "Corona Extra", Description = "Cerveza ligera 355ml", Price = 35m, Cost = 15m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1618885472179-5e474019f2a9?w=400", Code = "BEB10", Name = "Modelo Especial", Description = "Cerveza tipo lager 355ml", Price = 35m, Cost = 15m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }}
 
                     };
                     context.Products.AddRange(product);
@@ -274,10 +280,16 @@ public static class SetupExtension
             {
                 var table=new List<Tables>()
                 {
-                    new Tables{ Name="Mesa 1" , Code="MS1",TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=771, Y=93 },
-                    new Tables{ Name="Mesa 2" , Code="MS2",TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=781, Y=193 },
-                    new Tables{ Name="Mesa 3" , Code="MS3",TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=771, Y=20 },
-                    new Tables{ Name="Mesa 4" , Code="MS4",TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=781, Y=100 }
+                    new Tables{ Name="Mesa 1" , Code="M01", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=200, Y=150 },
+                    new Tables{ Name="Mesa 2" , Code="M02", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=600, Y=100 },
+                    new Tables{ Name="Mesa 3" , Code="M03", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=400, Y=400 },
+                    new Tables{ Name="Mesa 4" , Code="M04", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=800, Y=250 },
+                    new Tables{ Name="Mesa 5" , Code="M05", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=150, Y=350 },
+                    new Tables{ Name="Mesa 6" , Code="M06", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=700, Y=450 },
+                    new Tables{ Name="Mesa 7" , Code="M07", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=300, Y=250 },
+                    new Tables{ Name="Mesa 8" , Code="M08", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=900, Y=150 },
+                    new Tables{ Name="Mesa 9" , Code="M09", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=100, Y=100 },
+                    new Tables{ Name="Mesa 10" , Code="M10", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=500, Y=300 }
                 };
                 context.Tables.AddRange(table);
                 context.SaveChanges();
