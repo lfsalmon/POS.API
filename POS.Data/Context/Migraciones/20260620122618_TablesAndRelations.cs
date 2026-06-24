@@ -39,6 +39,11 @@ namespace POS.Data.Context.Migraciones
                 table: "Sales",
                 column: "TableId");
 
+            migrationBuilder.InsertData(
+                table: "Tables",
+                columns: new[] { "Id", "Name", "TableType", "TableStatus", "CreatedDate" },
+                values: new object[] { new Guid("00000000-0000-0000-0000-000000000000"), "Default", 0, 0, new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc) });
+
             migrationBuilder.AddForeignKey(
                 name: "FK_Sales_Tables_TableId",
                 table: "Sales",

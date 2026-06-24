@@ -30,6 +30,9 @@ namespace POS.Data.Context.Migraciones
                 type: "decimal(18,2)",
                 nullable: false,
                 defaultValue: 0m);
+
+            migrationBuilder.Sql(
+                "UPDATE [Tables] SET [Code] = 'DEFAULT' WHERE [Id] = '00000000-0000-0000-0000-000000000000'");
         }
 
         /// <inheritdoc />
