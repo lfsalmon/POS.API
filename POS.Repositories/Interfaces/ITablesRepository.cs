@@ -5,4 +5,5 @@ namespace POS.Repositories.Interfaces;
 
 public interface ITablesRepository : IGenericRepository<Tables, TableDto>
 {
+    Task<Tables?> GetEntityByIdAsync(Guid id);
 }

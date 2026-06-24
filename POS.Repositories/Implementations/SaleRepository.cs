@@ -1,0 +1,51 @@
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
+using POS.Data.Context;
+using POS.Domain.DTOs;
+using POS.Domain.Models;
+using POS.Repositories.Interfaces;
+
+namespace POS.Repositories.Implementations;
+
+public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
+{
+    public SaleRepository(POSContext db, IMapper mapper) : base(db, mapper) { }
+
+    public async Task<SaleDto?> GetPendingByTableIdAsync(Guid tableId)
+    {
+        var sale = await _db.Sales
+            .Include(s => s.Details)
+            .FirstOrDefaultAsync(s => s.TableId == tableId && s.Status == SaleStatus.PENDING);
+        return sale is null ? null : MapToDto(sale);
+    }
+
+    public async Task<Sale?> GetByIdWithDetailsEntityAsync(Guid id)
+    {
+        return await _db.Sales
+            .Include(s => s.Details)
+            .FirstOrDefaultAsync(s => s.Id == id);
+    }
+
+    public override async Task<SaleDto> GetByIdAsync(Guid id)
+    {
+        var entity = await _db.Sales.Include(x=>x.Details).FirstOrDefaultAsync(x=>x.Id == id);
+        if (entity is null) return null;
+        return MapToDto(entity);
+    }
+
+    public async Task<SaleDto?> UpdateWithDetailsAsync(SaleDto dto)
+    {
+        var sale = await _db.Sales
+            .Include(s => s.Details)
+            .FirstOrDefaultAsync(s => s.Id == dto.Id);
+        if (sale is null) return null;
+        sale.Status = dto.Status;
+        sale.Subtotal = dto.Details?.Sum(x => x.Subtotal) ?? 0;
+        sale.Total = dto.Details?.Sum(x => x.Subtotal) ?? 0;
+        sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
+        await _db.SaveChangesAsync();
+       
+
+        return MapToDto(sale);
+    }
+}

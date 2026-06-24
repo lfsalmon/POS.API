@@ -13,17 +13,17 @@ namespace POS.API.Controllers;
 [Route("api/[controller]")]
 public class SalesController : ControllerBase
 {
-    private readonly IGenericService<Sale,SaleDto> _service;
+    private readonly ISaleService _saleService;
 
-    public SalesController(IGenericService<Sale,SaleDto> service)
+    public SalesController(ISaleService saleService)
     {
-        _service = service;
+        _saleService = saleService;
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] PaginationParams pagination)
     {
-        var result = await _service.GetPagedAsync(pagination);
+        var result = await _saleService.GetPagedAsync(pagination);
         if (!result.IsSuccess) return BadRequest(result);
         return Ok(result);
     }
@@ -31,7 +31,15 @@ public class SalesController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> Get(Guid id)
     {
-        var result = await _service.GetByIdAsync(id);
+        var result = await _saleService.GetByIdAsync(id);
+        if (!result.IsSuccess) return NotFound(result);
+        return Ok(result);
+    }
+
+    [HttpGet("byTable/{tableId}")]
+    public async Task<IActionResult> GetByTable(Guid tableId)
+    {
+        var result = await _saleService.GetPendingByTableIdAsync(tableId);
         if (!result.IsSuccess) return NotFound(result);
         return Ok(result);
     }
@@ -42,7 +50,7 @@ public class SalesController : ControllerBase
         var username = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(username)) return Unauthorized();
         dto.UserId = Guid.Parse(username); 
-        var result = await _service.CreateAsync(dto);
+        var result = await _saleService.CreateAsync(dto);
         if (!result.IsSuccess) return BadRequest(result);
         return CreatedAtAction(nameof(Get), new { id = result.Data!.Id }, result);
     }
@@ -51,7 +59,7 @@ public class SalesController : ControllerBase
     public async Task<IActionResult> Update(Guid id, SaleDto dto)
     {
         if (id != dto.Id) return BadRequest(OperationResult<SaleDto>.Failure("Id mismatch"));
-        var result = await _service.UpdateAsync(dto);
+        var result = await _saleService.UpdateAsync(dto);
         if (!result.IsSuccess) return BadRequest(result);
         return Ok(result);
     }
@@ -60,7 +68,7 @@ public class SalesController : ControllerBase
     public async Task<IActionResult> Delete(Guid id)
     {
         var dto = new SaleDto { Id = id };
-        var result = await _service.DeletAsync(dto);
+        var result = await _saleService.DeletAsync(dto);
         if (!result.IsSuccess) return BadRequest(result);
         return Ok(result);
     }

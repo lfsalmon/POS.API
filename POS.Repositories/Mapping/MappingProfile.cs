@@ -11,6 +11,8 @@ public class MappingProfile : Profile
         CreateMap<Setting, SettingDto>().ReverseMap();
         CreateMap<SaleDetail, SaleDetailDto>().ReverseMap();
         CreateMap<Tables, TableDto>().ReverseMap();
+        CreateMap<Product, ProductDto>().ReverseMap();
+        CreateMap<Category, CategoryDto>().ReverseMap();
         CreateMap<Sale, SaleDto>();
         CreateMap<SaleDto, Sale>()
             .ForMember(sale => sale.Folio, options => options.Ignore())

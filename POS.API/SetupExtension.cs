@@ -94,13 +94,14 @@ public static class SetupExtension
         builder.Services.AddScoped<IUserRepository, UserRepository>();
         builder.Services.AddScoped<ISalesPageRepository, SalesPageRepository>();
         builder.Services.AddScoped<ITablesRepository, TablesRepository>();
+        builder.Services.AddScoped<ISaleRepository, SaleRepository>();
         
         //Servivces
         builder.Services.AddScoped(typeof(IGenericService<,>), typeof(GenericService<,>));
         builder.Services.AddScoped<IUserService, UserService>();
         builder.Services.AddScoped<ISettingsService,SettingsService>();
         builder.Services.AddScoped<ISalesPageService, SalesPageService>();
-        builder.Services.AddScoped<IGenericService<Sale, SaleDto>, SaleService>();
+        builder.Services.AddScoped<ISaleService, SaleService>();
         builder.Services.AddScoped<ITablesService, TablesService>();
     }
     public static void ApplyMigrations(this WebApplication app)

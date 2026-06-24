@@ -1,23 +1,23 @@
-﻿using Microsoft.Identity.Client;
-using POS.Domain.DTOs;
+﻿using POS.Domain.DTOs;
 using POS.Domain.Models;
+using POS.Domain.Models.enums;
 using POS.Domain.Results;
 using POS.Repositories.Interfaces;
 using POS.Services.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace POS.Services.Implementations;
 
-public class SaleService : GenericService<Sale, SaleDto>, IGenericService<Sale, SaleDto>
+public class SaleService : GenericService<Sale, SaleDto>, ISaleService
 {
-    public ITablesRepository TableRepository { get; set; }
-    public SaleService(IGenericRepository<Sale, SaleDto> repo, ITablesRepository tableRepository) : base(repo)
+    private readonly ISaleRepository _saleRepository;
+    private readonly ITablesRepository _tableRepository;
+
+    public SaleService(
+        ISaleRepository saleRepository,
+        ITablesRepository tableRepository) : base(saleRepository)
     {
-        TableRepository = tableRepository;
+        _saleRepository = saleRepository;
+        _tableRepository = tableRepository;
     }
 
     public override async Task<OperationResult<SaleDto>> CreateAsync(SaleDto dto)
@@ -26,18 +26,22 @@ public class SaleService : GenericService<Sale, SaleDto>, IGenericService<Sale, 
         {
             if (dto.Status == SaleStatus.PENDING)
             {
-                var currentTable = await TableRepository.GetByIdAsync(dto.TableID);
-                if (currentTable is null)
+                var existingPending = await _saleRepository.GetPendingByTableIdAsync(dto.TableID);
+                if (existingPending is not null)
                 {
-                    return OperationResult<SaleDto>.Failure($"Problema con la tabla, favor de confirmar que este correcta la tabla {dto.TableID}");
+                    return OperationResult<SaleDto>.Failure(
+                        $"Ya existe una venta pendiente (#{existingPending.Folio}) para esta mesa. " +
+                        "Debe finalizarla antes de crear una nueva.");
                 }
 
-                currentTable.TableStatus = Domain.Models.enums.TableStatus.Occupied;
-                var serviceOperation = await TableRepository.UpdateAsync(currentTable);
-                if (serviceOperation is null)
+                var tableEntity = await _tableRepository.GetEntityByIdAsync(dto.TableID);
+                if (tableEntity is null)
                 {
-                    return OperationResult<SaleDto>.Failure($"Problema con la tabla al intentar actualizar valida la tabla {currentTable.Name} {dto.TableID}");
+                    return OperationResult<SaleDto>.Failure(
+                        $"Problema con la tabla, favor de confirmar que este correcta la tabla {dto.TableID}");
                 }
+
+                tableEntity.TableStatus = TableStatus.Occupied;
             }
             return await base.CreateAsync(dto);
         }
@@ -45,6 +49,51 @@ public class SaleService : GenericService<Sale, SaleDto>, IGenericService<Sale, 
         {
             return OperationResult<SaleDto>.Failure(ex.Message);
         }
+    }
 
+    public override async Task<OperationResult<SaleDto>> UpdateAsync(SaleDto dto)
+    {
+        try
+        {
+            var existingSale = await _saleRepository.GetByIdAsync(dto.Id);
+            if (existingSale is null)
+                return OperationResult<SaleDto>.Failure("Venta no encontrada.");
+
+            if (existingSale.Status == SaleStatus.PENDING &&
+                (dto.Status == SaleStatus.PAID || dto.Status == SaleStatus.CLOSEDBYUSER))
+            {
+                var tableId = dto.TableID == Guid.Empty ? existingSale.TableID : dto.TableID;
+                var tableEntity = await _tableRepository.GetEntityByIdAsync(tableId);
+                if (tableEntity is not null)
+                {
+                    tableEntity.TableStatus = TableStatus.Available;
+                }
+            }
+
+            var result = await _saleRepository.UpdateWithDetailsAsync(dto);
+            if (result is null)
+                return OperationResult<SaleDto>.Failure("Error al actualizar la venta.");
+
+            return OperationResult<SaleDto>.Success(result);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<SaleDto>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<OperationResult<SaleDto>> GetPendingByTableIdAsync(Guid tableId)
+    {
+        try
+        {
+            var sale = await _saleRepository.GetPendingByTableIdAsync(tableId);
+            if (sale is null)
+                return OperationResult<SaleDto>.Failure("No hay venta pendiente para esta mesa.");
+            return OperationResult<SaleDto>.Success(sale);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<SaleDto>.Failure(ex.Message);
+        }
     }
 }

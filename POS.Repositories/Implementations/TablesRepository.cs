@@ -15,9 +15,15 @@ public class TablesRepository : GenericRepository<Tables, TableDto>, ITablesRepo
 
     public override async Task<List<TableDto>> GetAll()
     {
-        return await _db.Tables
+        var entities = await _db.Tables
             .Include(t => t.Sales)
-            .Select(t => MapToDto(t))
             .ToListAsync();
+
+        return entities.Select(MapToDto).ToList();
+    }
+
+    public async Task<Tables?> GetEntityByIdAsync(Guid id)
+    {
+        return await _db.Tables.FindAsync(id);
     }
 }
