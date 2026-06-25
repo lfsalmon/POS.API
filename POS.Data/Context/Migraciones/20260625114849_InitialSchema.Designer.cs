@@ -12,8 +12,8 @@ using POS.Data.Context;
 namespace POS.Data.Context.Migraciones
 {
     [DbContext(typeof(POSContext))]
-    [Migration("20260619215630_MakeSaleFolioSequential")]
-    partial class MakeSaleFolioSequential
+    [Migration("20260625114849_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -197,16 +197,23 @@ namespace POS.Data.Context.Migraciones
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Status")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Subtotal")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("TableId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Tax")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Total")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uniqueidentifier");
@@ -215,6 +222,8 @@ namespace POS.Data.Context.Migraciones
 
                     b.HasIndex("Folio")
                         .IsUnique();
+
+                    b.HasIndex("TableId");
 
                     b.HasIndex("UserId");
 
@@ -269,6 +278,43 @@ namespace POS.Data.Context.Migraciones
                     b.HasKey("Id");
 
                     b.ToTable("Settings");
+                });
+
+            modelBuilder.Entity("POS.Domain.Models.Tables", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TableStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TableType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("X")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Y")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tables");
                 });
 
             modelBuilder.Entity("POS.Domain.Models.User", b =>
@@ -351,9 +397,16 @@ namespace POS.Data.Context.Migraciones
 
             modelBuilder.Entity("POS.Domain.Models.Sale", b =>
                 {
+                    b.HasOne("POS.Domain.Models.Tables", "Table")
+                        .WithMany("Sales")
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("POS.Domain.Models.User", "User")
                         .WithMany("Sales")
                         .HasForeignKey("UserId");
+
+                    b.Navigation("Table");
 
                     b.Navigation("User");
                 });
@@ -421,6 +474,11 @@ namespace POS.Data.Context.Migraciones
             modelBuilder.Entity("POS.Domain.Models.Sale", b =>
                 {
                     b.Navigation("Details");
+                });
+
+            modelBuilder.Entity("POS.Domain.Models.Tables", b =>
+                {
+                    b.Navigation("Sales");
                 });
 
             modelBuilder.Entity("POS.Domain.Models.User", b =>

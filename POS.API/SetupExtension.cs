@@ -276,7 +276,7 @@ public static class SetupExtension
                 );
                 context.SaveChanges();
             }
-            if (!context.Tables.Any())
+            if (!context.Tables.Any(t => t.Name != "Default"))
             {
                 var table=new List<Tables>()
                 {
