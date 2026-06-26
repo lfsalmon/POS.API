@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using POS.Data.Context;
 using POS.Domain.DTOs.CashClosure;
 using POS.Domain.Models;
+using POS.Domain.Models.enums;
 using POS.Domain.Results;
 using POS.Repositories.Interfaces;
 
@@ -59,6 +60,20 @@ public class CashClosureRepository : ICashClosureRepository
             .FirstOrDefaultAsync(c => c.Id == id);
 
         return entity is null ? null : MapToDto(entity);
+    }
+
+    public async Task<SalesPeriodDto> GetSalesSinceAsync(DateTime since)
+    {
+        var sales = await _db.Sales
+            .Where(s => s.Status == SaleStatus.PAID || s.Status == SaleStatus.CLOSEDBYUSER)
+            .Where(s => s.CreatedDate > since)
+            .ToListAsync();
+
+        return new SalesPeriodDto
+        {
+            TotalSales = sales.Count,
+            TotalAmount = sales.Sum(s => s.Total)
+        };
     }
 
     private CashClosureDto MapToDto(CashClosure entity)

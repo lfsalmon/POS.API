@@ -1,0 +1,134 @@
+using Microsoft.EntityFrameworkCore;
+using POS.Data.Context;
+using POS.Domain.DTOs.CashClosure;
+using POS.Domain.Models;
+using POS.Domain.Results;
+using POS.Repositories.Interfaces;
+using POS.Services.Interfaces;
+
+namespace POS.Services.Implementations;
+
+public class CashClosureService : ICashClosureService
+{
+    private readonly ICashClosureRepository _repository;
+    private readonly POSContext _db;
+
+    public CashClosureService(ICashClosureRepository repository, POSContext db)
+    {
+        _repository = repository;
+        _db = db;
+    }
+
+    public async Task<OperationResult<CashClosureDashboardDto>> GetDashboardAsync(Guid userId)
+    {
+        try
+        {
+            var user = await _db.Users.FindAsync(userId);
+            if (user is null)
+                return OperationResult<CashClosureDashboardDto>.Failure("Usuario no encontrado.");
+
+            var lastClosure = await _repository.GetLastClosureAsync();
+            var since = lastClosure?.CreatedDate ?? DateTime.MinValue;
+            var period = await _repository.GetSalesSinceAsync(since);
+
+            var dashboard = new CashClosureDashboardDto
+            {
+                UserName = user.Username,
+                UserFullName = $"{user.FirstName} {user.LastName}".Trim(),
+                LastClosureDate = lastClosure?.CreatedDate,
+                TimeSinceLastClosure = lastClosure is not null
+                    ? FormatTimeSince(lastClosure.CreatedDate)
+                    : null,
+                SalesCount = period.TotalSales,
+                TotalAmount = period.TotalAmount,
+                TotalExpected = period.TotalAmount
+            };
+
+            return OperationResult<CashClosureDashboardDto>.Success(dashboard);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<CashClosureDashboardDto>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<OperationResult<CashClosureDto>> CreateClosureAsync(CreateCashClosureDto dto, Guid userId)
+    {
+        try
+        {
+            var user = await _db.Users.FindAsync(userId);
+            if (user is null)
+                return OperationResult<CashClosureDto>.Failure("Usuario no encontrado.");
+
+            var lastClosure = await _repository.GetLastClosureAsync();
+            var since = lastClosure?.CreatedDate ?? DateTime.MinValue;
+            var period = await _repository.GetSalesSinceAsync(since);
+
+            var closure = new CashClosure
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                CreatedDate = DateTime.UtcNow,
+                TotalSales = period.TotalSales,
+                TotalAmount = period.TotalAmount,
+                TotalExpected = period.TotalAmount,
+                CashCounted = dto.CashCounted,
+                Difference = dto.CashCounted - period.TotalAmount,
+                Observations = dto.Observations
+            };
+
+            var saved = await _repository.AddAsync(closure);
+            var result = await _repository.GetByIdAsync(saved.Id);
+
+            return OperationResult<CashClosureDto>.Success(result!);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<CashClosureDto>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<OperationResult<PagedResult<CashClosureDto>>> GetPagedAsync(PaginationParams pagination)
+    {
+        try
+        {
+            var result = await _repository.GetPagedAsync(pagination);
+            return OperationResult<PagedResult<CashClosureDto>>.Success(result);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<PagedResult<CashClosureDto>>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<OperationResult<CashClosureDto>> GetByIdAsync(Guid id)
+    {
+        try
+        {
+            var result = await _repository.GetByIdAsync(id);
+            if (result is null)
+                return OperationResult<CashClosureDto>.Failure("Corte de caja no encontrado.");
+            return OperationResult<CashClosureDto>.Success(result);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<CashClosureDto>.Failure(ex.Message);
+        }
+    }
+
+    private static string FormatTimeSince(DateTime date)
+    {
+        var span = DateTime.UtcNow - date;
+
+        if (span.TotalHours < 1)
+            return $"{(int)span.TotalMinutes} minutos";
+        if (span.TotalDays < 1)
+            return $"{(int)span.TotalHours} horas {(int)span.Minutes} minutos";
+        if (span.TotalDays < 30)
+            return $"{(int)span.TotalDays} días {(int)span.Hours} horas";
+        if (span.TotalDays < 365)
+            return $"{(int)(span.TotalDays / 30)} meses";
+
+        return $"{(int)(span.TotalDays / 365)} años";
+    }
+}
