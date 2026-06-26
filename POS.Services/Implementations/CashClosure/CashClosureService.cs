@@ -31,6 +31,22 @@ public class CashClosureService : ICashClosureService
             var since = lastClosure?.CreatedDate ?? DateTime.MinValue;
             var period = await _repository.GetSalesSinceAsync(since);
 
+            var cashTotal = period.PaymentMethodBreakdown
+                .Where(pm => string.Equals(pm.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase))
+                .Sum(pm => pm.TotalAmount);
+
+            var paymentMethods = period.PaymentMethodBreakdown
+                .Select(pm => new PaymentMethodSummaryDto
+                {
+                    PaymentMethod = pm.PaymentMethod,
+                    TotalAmount = pm.TotalAmount,
+                    Count = pm.Count,
+                    Percentage = period.ClosedAmount > 0
+                        ? Math.Round(pm.TotalAmount / period.ClosedAmount * 100, 2)
+                        : 0
+                })
+                .ToList();
+
             var dashboard = new CashClosureDashboardDto
             {
                 UserName = user.Username,
@@ -39,9 +55,12 @@ public class CashClosureService : ICashClosureService
                 TimeSinceLastClosure = lastClosure is not null
                     ? FormatTimeSince(lastClosure.CreatedDate)
                     : null,
-                SalesCount = period.TotalSales,
-                TotalAmount = period.TotalAmount,
-                TotalExpected = period.TotalAmount
+                SalesCount = period.ClosedCount,
+                TotalAmount = period.ClosedAmount,
+                PendingSalesCount = period.PendingCount,
+                PendingTotalAmount = period.PendingAmount,
+                TotalExpected = cashTotal,
+                PaymentMethods = paymentMethods
             };
 
             return OperationResult<CashClosureDashboardDto>.Success(dashboard);
@@ -64,17 +83,43 @@ public class CashClosureService : ICashClosureService
             var since = lastClosure?.CreatedDate ?? DateTime.MinValue;
             var period = await _repository.GetSalesSinceAsync(since);
 
+            var cashTotal = period.PaymentMethodBreakdown
+                .Where(pm => string.Equals(pm.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase))
+                .Sum(pm => pm.TotalAmount);
+
+            var paymentSummaries = period.PaymentMethodBreakdown
+                .Select(pm => new CashClosurePaymentSummary
+                {
+                    Id = Guid.NewGuid(),
+                    PaymentMethod = pm.PaymentMethod,
+                    TransactionCount = pm.Count,
+                    TotalAmount = pm.TotalAmount
+                })
+                .ToList();
+
+            if (period.PendingCount > 0)
+            {
+                paymentSummaries.Add(new CashClosurePaymentSummary
+                {
+                    Id = Guid.NewGuid(),
+                    PaymentMethod = "Pendiente",
+                    TransactionCount = period.PendingCount,
+                    TotalAmount = period.PendingAmount
+                });
+            }
+
             var closure = new CashClosure
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
                 CreatedDate = DateTime.UtcNow,
-                TotalSales = period.TotalSales,
-                TotalAmount = period.TotalAmount,
-                TotalExpected = period.TotalAmount,
+                TotalSales = period.ClosedCount,
+                TotalAmount = period.ClosedAmount,
+                TotalExpected = cashTotal,
                 CashCounted = dto.CashCounted,
-                Difference = dto.CashCounted - period.TotalAmount,
-                Observations = dto.Observations
+                Difference = dto.CashCounted - cashTotal,
+                Observations = dto.Observations,
+                PaymentSummaries = paymentSummaries
             };
 
             var saved = await _repository.AddAsync(closure);

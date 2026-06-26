@@ -35,6 +35,7 @@ public class POSContext : DbContext
     public DbSet<Setting> Settings { get; set; } = null!;
     public DbSet<AuditLog> AuditLogs { get; set; } = null!;
     public DbSet<CashClosure> CashClosures { get; set; } = null!;
+    public DbSet<CashClosurePaymentSummary> CashClosurePaymentSummaries { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +87,12 @@ public class POSContext : DbContext
             .WithMany()
             .HasForeignKey(c => c.UserId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<CashClosurePaymentSummary>()
+            .HasOne(p => p.CashClosure)
+            .WithMany(c => c.PaymentSummaries)
+            .HasForeignKey(p => p.CashClosureId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     private void SetSaleUpdatedDates()

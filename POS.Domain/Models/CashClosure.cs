@@ -13,4 +13,5 @@ public class CashClosure
     public decimal CashCounted { get; set; }
     public decimal Difference { get; set; }
     public string? Observations { get; set; }
+    public ICollection<CashClosurePaymentSummary> PaymentSummaries { get; set; } = [];
 }

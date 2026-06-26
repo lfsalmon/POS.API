@@ -100,6 +100,32 @@ namespace POS.Data.Context.Migraciones
                     b.ToTable("CashClosures");
                 });
 
+            modelBuilder.Entity("POS.Domain.Models.CashClosurePaymentSummary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CashClosureId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TransactionCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashClosureId");
+
+                    b.ToTable("CashClosurePaymentSummaries");
+                });
+
             modelBuilder.Entity("POS.Domain.Models.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -420,6 +446,17 @@ namespace POS.Data.Context.Migraciones
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("POS.Domain.Models.CashClosurePaymentSummary", b =>
+                {
+                    b.HasOne("POS.Domain.Models.CashClosure", "CashClosure")
+                        .WithMany("PaymentSummaries")
+                        .HasForeignKey("CashClosureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CashClosure");
+                });
+
             modelBuilder.Entity("POS.Domain.Models.Product", b =>
                 {
                     b.HasOne("POS.Domain.Models.Category", "Category")
@@ -500,6 +537,11 @@ namespace POS.Data.Context.Migraciones
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("POS.Domain.Models.CashClosure", b =>
+                {
+                    b.Navigation("PaymentSummaries");
                 });
 
             modelBuilder.Entity("POS.Domain.Models.Category", b =>

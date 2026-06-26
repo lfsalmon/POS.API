@@ -57,6 +57,7 @@ public class CashClosureRepository : ICashClosureRepository
     {
         var entity = await _db.CashClosures
             .Include(c => c.User)
+            .Include(c => c.PaymentSummaries)
             .FirstOrDefaultAsync(c => c.Id == id);
 
         return entity is null ? null : MapToDto(entity);
@@ -64,15 +65,31 @@ public class CashClosureRepository : ICashClosureRepository
 
     public async Task<SalesPeriodDto> GetSalesSinceAsync(DateTime since)
     {
-        var sales = await _db.Sales
-            .Where(s => s.Status == SaleStatus.PAID || s.Status == SaleStatus.CLOSEDBYUSER)
-            .Where(s => s.CreatedDate > since)
+        var closed = await _db.Sales
+            .Where(s => (s.Status == SaleStatus.PAID || s.Status == SaleStatus.CLOSEDBYUSER) && s.CreatedDate > since)
             .ToListAsync();
+
+        var pending = await _db.Sales
+            .Where(s => s.Status == SaleStatus.PENDING && s.CreatedDate > since)
+            .ToListAsync();
+
+        var breakdown = closed
+            .GroupBy(s => string.IsNullOrWhiteSpace(s.PaymentMethod) ? "Sin especificar" : s.PaymentMethod)
+            .Select(g => new PaymentMethodSummary
+            {
+                PaymentMethod = g.Key,
+                TotalAmount = g.Sum(s => s.Total),
+                Count = g.Count()
+            })
+            .ToList();
 
         return new SalesPeriodDto
         {
-            TotalSales = sales.Count,
-            TotalAmount = sales.Sum(s => s.Total)
+            ClosedCount = closed.Count,
+            ClosedAmount = closed.Sum(s => s.Total),
+            PendingCount = pending.Count,
+            PendingAmount = pending.Sum(s => s.Total),
+            PaymentMethodBreakdown = breakdown
         };
     }
 

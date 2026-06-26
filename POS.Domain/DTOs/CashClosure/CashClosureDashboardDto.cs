@@ -8,5 +8,8 @@ public class CashClosureDashboardDto
     public string? TimeSinceLastClosure { get; set; }
     public int SalesCount { get; set; }
     public decimal TotalAmount { get; set; }
+    public int PendingSalesCount { get; set; }
+    public decimal PendingTotalAmount { get; set; }
     public decimal TotalExpected { get; set; }
+    public List<PaymentMethodSummaryDto> PaymentMethods { get; set; } = [];
 }

@@ -12,4 +12,5 @@ public class CashClosureDto : GenericDto
     public decimal CashCounted { get; set; }
     public decimal Difference { get; set; }
     public string? Observations { get; set; }
+    public List<CashClosurePaymentSummaryDto> PaymentSummaries { get; set; } = [];
 }
