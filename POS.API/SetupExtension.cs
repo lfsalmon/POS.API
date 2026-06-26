@@ -96,7 +96,8 @@ public static class SetupExtension
         builder.Services.AddScoped<IGenericRepository<Category, CategoryDto>, CategoryRepository>();
         builder.Services.AddScoped<ITablesRepository, TablesRepository>();
         builder.Services.AddScoped<ISaleRepository, SaleRepository>();
-        
+        builder.Services.AddScoped<ICashClosureRepository, CashClosureRepository>();
+
         //Servivces
         builder.Services.AddScoped(typeof(IGenericService<,>), typeof(GenericService<,>));
         builder.Services.AddScoped<IUserService, UserService>();
@@ -104,6 +105,7 @@ public static class SetupExtension
         builder.Services.AddScoped<ISalesPageService, SalesPageService>();
         builder.Services.AddScoped<ISaleService, SaleService>();
         builder.Services.AddScoped<ITablesService, TablesService>();
+        builder.Services.AddScoped<ICashClosureService, CashClosureService>();
     }
     public static void ApplyMigrations(this WebApplication app)
     {

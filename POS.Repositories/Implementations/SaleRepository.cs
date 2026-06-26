@@ -40,6 +40,8 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
             .FirstOrDefaultAsync(s => s.Id == dto.Id);
         if (sale is null) return null;
         sale.Status = dto.Status;
+        sale.PaymentMethod = dto.PaymentMethod;
+        sale.Tax = dto.Tax;
         sale.Subtotal = dto.Details?.Sum(x => x.Subtotal) ?? 0;
         sale.Total = dto.Details?.Sum(x => x.Subtotal) ?? 0;
         sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
