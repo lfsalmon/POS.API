@@ -35,19 +35,23 @@ public static class SetupExtension
                     new JsonStringEnumConverter(allowIntegerValues: false));
             });
 
-        // CORS - Allow Angular frontend (configurable for Docker/nginx)
-        var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-            ?? new[] { "http://localhost:4200", "http://localhost:4201" };
-        builder.Services.AddCors(options =>
+        // CORS - Only needed for development (ng serve on localhost:4200)
+        // In production, NGINX serves Angular and proxies /api to the backend (same origin)
+        var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+        var corsEnabled = corsOrigins?.Length > 0;
+        if (corsEnabled)
         {
-            options.AddPolicy("AllowAngularApp", policy =>
+            builder.Services.AddCors(options =>
             {
-                policy.WithOrigins(corsOrigins)
-                      .AllowAnyMethod()
-                      .AllowAnyHeader()
-                      .AllowCredentials();
+                options.AddPolicy("AllowAngularApp", policy =>
+                {
+                    policy.WithOrigins(corsOrigins!)
+                          .AllowAnyMethod()
+                          .AllowAnyHeader()
+                          .AllowCredentials();
+                });
             });
-        });
+        }
 
         // Swagger
         builder.Services.AddEndpointsApiExplorer();

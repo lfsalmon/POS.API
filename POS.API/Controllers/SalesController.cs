@@ -5,6 +5,8 @@ using POS.Domain.DTOs;
 using POS.Domain.Models;
 using POS.Domain.Results;
 using POS.Services.Interfaces;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace POS.API.Controllers;
 
@@ -60,7 +62,11 @@ public class SalesController : ControllerBase
         dto.UserId = userId.Value;
         var result = await _saleService.CreateAsync(dto);
         if (!result.IsSuccess) return BadRequest(result);
-        await _auditService.LogAsync("Sale", result.Data?.Id, "Create", null, System.Text.Json.JsonSerializer.Serialize(result.Data), _currentUser.GetUserId());
+        var options = new JsonSerializerOptions
+        {
+            ReferenceHandler = ReferenceHandler.IgnoreCycles
+        };
+        await _auditService.LogAsync("Sale", result.Data?.Id, "Create", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), _currentUser.GetUserId());
         return CreatedAtAction(nameof(Get), new { id = result.Data!.Id }, result);
     }
 
@@ -71,7 +77,11 @@ public class SalesController : ControllerBase
         if (id != dto.Id) return BadRequest(OperationResult<SaleDto>.Failure("Id mismatch"));
         var result = await _saleService.UpdateAsync(dto);
         if (!result.IsSuccess) return BadRequest(result);
-        await _auditService.LogAsync("Sale", id, "Update", null, System.Text.Json.JsonSerializer.Serialize(result.Data), _currentUser.GetUserId());
+        var options = new JsonSerializerOptions
+        {
+            ReferenceHandler = ReferenceHandler.IgnoreCycles
+        };
+        await _auditService.LogAsync("Sale", id, "Update", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), _currentUser.GetUserId());
         return Ok(result);
     }
 

@@ -5,6 +5,8 @@ using POS.Domain.DTOs;
 using POS.Domain.DTOs.CashClosure;
 using POS.Domain.Results;
 using POS.Services.Interfaces;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace POS.API.Controllers;
 
@@ -61,7 +63,11 @@ public class CashClosureController : ControllerBase
         if (userId is null) return Unauthorized();
         var result = await _cashClosureService.CreateClosureAsync(dto, userId.Value);
         if (!result.IsSuccess) return BadRequest(result);
-        await _auditService.LogAsync("CashClosure", result.Data?.Id, "Create", null, System.Text.Json.JsonSerializer.Serialize(result.Data), userId);
+        var options = new JsonSerializerOptions
+        {
+            ReferenceHandler = ReferenceHandler.IgnoreCycles
+        };
+        await _auditService.LogAsync("CashClosure", result.Data?.Id, "Create", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), userId);
         return CreatedAtAction(nameof(Get), new { id = result.Data!.Id }, result);
     }
 }
