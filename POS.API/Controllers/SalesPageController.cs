@@ -1,31 +1,28 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using POS.Domain.DTOs;
+using POS.Domain.Constants;
 using POS.Repositories.Interfaces.SalesPage;
-using POS.Services.Implementations;
-using POS.Services.Interfaces;
 
 namespace POS.API.Controllers;
 
-[Authorize]
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class SalesPageController : ControllerBase
 {
-    private readonly ISalesPageService Service;
+    private readonly ISalesPageService _service;
 
     public SalesPageController(ISalesPageService service)
     {
-        Service = service;
+        _service = service;
     }
-    
 
     [HttpGet("CategoriesProducts")]
+    [Authorize(Policy = PermissionConstants.Sales_View)]
     public async Task<IActionResult> CategoriesProducts()
     {
-        var result = await Service.GetCategoryProductsAsync();
+        var result = await _service.GetCategoryProductsAsync();
         if (!result.IsSuccess) return BadRequest(result);
         return Ok(result);
     }
-
 }

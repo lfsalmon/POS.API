@@ -28,18 +28,20 @@ ASP.NET Core 9 Web API para sistema de punto de venta (POS) de restaurante. Arqu
 
 | Controller | Ruta | Descripción |
 |---|---|---|
-| `AuthController` | `POST /api/auth/login` | Login público, retorna JWT |
-| `UsersController` | `api/users` | CRUD usuarios |
-| `RolesController` | `api/roles` | CRUD roles |
-| `PermissionsController` | `api/permissions` | CRUD permisos |
-| `CategoriesController` | `api/categories` | CRUD categorías |
-| `ProductsController` | `api/products` | CRUD productos |
-| `TablesController` | `api/tables` | CRUD mesas |
-| `SalesController` | `api/sales` | CRUD ventas |
-| `SaleDetailsController` | `api/saledetails` | CRUD detalle ventas |
-| `SettingsController` | `api/settings` | CRUD + GET /AllSettings |
-| `AuditLogsController` | `api/auditlogs` | CRUD auditoría |
-| `SalesPageController` | `api/salespage` | GET /CategoriesProducts (frontend POS) |
+| `AuthController` | `POST /api/Auth/login` | Login público, retorna JWT |
+| `UsersController` | `/api/Users` | CRUD usuarios |
+| `RolesController` | `/api/Roles` | CRUD roles |
+| `PermissionsController` | `/api/Permissions` | CRUD permisos |
+| `CategoriesController` | `/api/Categories` | CRUD categorías |
+| `ProductsController` | `/api/Products` | CRUD productos |
+| `TablesController` | `/api/Tables` | CRUD mesas |
+| `SalesController` | `/api/Sales` | CRUD ventas |
+| `SaleDetailsController` | `/api/SaleDetails` | CRUD detalle ventas |
+| `SettingsController` | `/api/Settings` | CRUD + GET `/AllSettings` |
+| `AuditLogsController` | `/api/AuditLogs` | CRUD auditoría |
+| `SalesPageController` | `/api/SalesPage` | GET `/CategoriesProducts` para frontend POS |
+| `CashClosureController` | `/api/CashClosure` | Dashboard, historial, detalle y creación de cortes de caja |
+| `PingController` | `/api/Ping` | Health check |
 
 ## Desarrollo
 
@@ -48,14 +50,15 @@ cd Application\POS.API\POS.API
 dotnet run
 ```
 
-API disponible en `http://localhost:5000`. Swagger en `/swagger`.
+Con `dotnet run`, API disponible en `http://localhost:5067` o `https://localhost:7004` según perfil. Swagger en `/swagger`.
 
 ## Seed data
 - Admin: `admin` / `Admin123!`
 - Rol Administrador con todos los permisos
 - Categorías: Tortas, Hamburguesas, Burritos, Bebidas
-- 4 mesas (Mesa 1-4, DineIn)
+- 10 mesas (Mesa 1-10, DineIn) con posiciones X/Y
 - Productos de ejemplo con precios
+- Permisos sincronizados desde `PermissionConstants`, incluyendo corte de caja (`CashClosure.View`, `CashClosure.Create`)
 
 ## Imagen Docker
 

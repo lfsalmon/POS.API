@@ -1,9 +1,12 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using POS.Domain.Constants;
+using POS.Domain.DTOs;
 using POS.Domain.DTOs.CashClosure;
 using POS.Domain.Results;
 using POS.Services.Interfaces;
-using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace POS.API.Controllers;
 
@@ -13,24 +16,29 @@ namespace POS.API.Controllers;
 public class CashClosureController : ControllerBase
 {
     private readonly ICashClosureService _cashClosureService;
+    private readonly ICurrentUserService _currentUser;
+    private readonly IAuditService _auditService;
 
-    public CashClosureController(ICashClosureService cashClosureService)
+    public CashClosureController(ICashClosureService cashClosureService, ICurrentUserService currentUser, IAuditService auditService)
     {
         _cashClosureService = cashClosureService;
+        _currentUser = currentUser;
+        _auditService = auditService;
     }
 
     [HttpGet("dashboard")]
+    [Authorize(Policy = PermissionConstants.CashClosure_View)]
     public async Task<IActionResult> GetDashboard()
     {
-        var userId = GetUserId();
+        var userId = _currentUser.GetUserId();
         if (userId is null) return Unauthorized();
-
         var result = await _cashClosureService.GetDashboardAsync(userId.Value);
         if (!result.IsSuccess) return BadRequest(result);
         return Ok(result);
     }
 
     [HttpGet]
+    [Authorize(Policy = PermissionConstants.CashClosure_View)]
     public async Task<IActionResult> GetAll([FromQuery] PaginationParams pagination)
     {
         var result = await _cashClosureService.GetPagedAsync(pagination);
@@ -39,6 +47,7 @@ public class CashClosureController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [Authorize(Policy = PermissionConstants.CashClosure_View)]
     public async Task<IActionResult> Get(Guid id)
     {
         var result = await _cashClosureService.GetByIdAsync(id);
@@ -47,20 +56,18 @@ public class CashClosureController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = PermissionConstants.CashClosure_Create)]
     public async Task<IActionResult> Create(CreateCashClosureDto dto)
     {
-        var userId = GetUserId();
+        var userId = _currentUser.GetUserId();
         if (userId is null) return Unauthorized();
-
         var result = await _cashClosureService.CreateClosureAsync(dto, userId.Value);
         if (!result.IsSuccess) return BadRequest(result);
+        var options = new JsonSerializerOptions
+        {
+            ReferenceHandler = ReferenceHandler.IgnoreCycles
+        };
+        await _auditService.LogAsync("CashClosure", result.Data?.Id, "Create", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), userId);
         return CreatedAtAction(nameof(Get), new { id = result.Data!.Id }, result);
-    }
-
-    private Guid? GetUserId()
-    {
-        var value = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        return Guid.TryParse(value, out var id) ? id : null;
     }
 }
