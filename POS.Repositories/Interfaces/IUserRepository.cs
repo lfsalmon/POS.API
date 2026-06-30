@@ -11,6 +11,6 @@ namespace POS.Repositories.Interfaces
 {
     public interface IUserRepository: IGenericRepository< User, UserDto>
     {
-        public Task<User> Login(LoginDto loginRequest);
+        public Task<User?> Login(LoginDto loginRequest);
     }
 }

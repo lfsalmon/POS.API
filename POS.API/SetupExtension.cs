@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using POS.Data.Context;
+using POS.Domain.Constants;
 using POS.Domain.DTOs;
 using POS.Domain.Models;
 using POS.Domain.Models.enums;
@@ -11,7 +12,6 @@ using POS.Repositories.Interfaces.SalesPage;
 using POS.Services.Implementations;
 using POS.Services.Interfaces;
 using Serilog;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -29,7 +29,7 @@ public static class SetupExtension
         builder.Services.AddControllers()
             .AddJsonOptions(options =>
             {
-                options.JsonSerializerOptions.ReferenceHandler = 
+                options.JsonSerializerOptions.ReferenceHandler =
                     System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
                 options.JsonSerializerOptions.Converters.Add(
                     new JsonStringEnumConverter(allowIntegerValues: false));
@@ -81,6 +81,17 @@ public static class SetupExtension
                 };
             });
         }
+
+        // Authorization Policies from PermissionConstants
+        builder.Services.AddAuthorization(options =>
+        {
+            foreach (var permission in PermissionConstants.GetAll())
+            {
+                options.AddPolicy(permission, policy =>
+                    policy.RequireClaim(CustomClaimTypes.Permission, permission));
+            }
+        });
+
         var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ??
                         builder.Configuration["ConnectionStrings:DefaultConnection"];
         builder.Services.AddDbContext<POSContext>(options =>
@@ -88,6 +99,18 @@ public static class SetupExtension
         builder.Services.AddAutoMapper(
             AppDomain.CurrentDomain.GetAssemblies()
         );
+
+        // HttpContext accessor for CurrentUserService
+        builder.Services.AddHttpContextAccessor();
+
+        // CurrentUserService (scoped per request)
+        builder.Services.AddScoped<ICurrentUserService>(sp =>
+        {
+            var httpContext = sp.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext;
+            var user = httpContext?.User ?? new System.Security.Claims.ClaimsPrincipal();
+            return new CurrentUserService(user);
+        });
+
         //Repositories
         builder.Services.AddScoped(typeof(IGenericRepository<,>), typeof(GenericRepository<,>));
         builder.Services.AddScoped<ISettingsRepository, SettingsRepository>();
@@ -98,15 +121,18 @@ public static class SetupExtension
         builder.Services.AddScoped<ISaleRepository, SaleRepository>();
         builder.Services.AddScoped<ICashClosureRepository, CashClosureRepository>();
 
-        //Servivces
+        //Services
         builder.Services.AddScoped(typeof(IGenericService<,>), typeof(GenericService<,>));
         builder.Services.AddScoped<IUserService, UserService>();
-        builder.Services.AddScoped<ISettingsService,SettingsService>();
+        builder.Services.AddScoped<IAuthService, AuthService>();
+        builder.Services.AddScoped<IAuditService, AuditService>();
+        builder.Services.AddScoped<ISettingsService, SettingsService>();
         builder.Services.AddScoped<ISalesPageService, SalesPageService>();
         builder.Services.AddScoped<ISaleService, SaleService>();
         builder.Services.AddScoped<ITablesService, TablesService>();
         builder.Services.AddScoped<ICashClosureService, CashClosureService>();
     }
+
     public static void ApplyMigrations(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
@@ -136,74 +162,102 @@ public static class SetupExtension
         {
             Log.Information("Seeding database...");
 
-            // Permissions
-            if (!context.Permissions.Any())
+            // Sync permissions from PermissionConstants
+            var allPermissionCodes = PermissionConstants.GetAll().ToList();
+            var existingPermissions = context.Permissions.ToDictionary(p => p.Code);
+
+            foreach (var code in allPermissionCodes)
             {
-                var entities = new[] { "USER", "ROLE", "PERMISSION", "CATEGORY", "PRODUCT", "SALE", "SETTING", "AUDITLOG" };
-                var actions = new[] { "CREATE", "READ", "UPDATE", "DELETE" };
-                var permissions = new List<Permission>();
-                foreach (var e in entities)
+                if (existingPermissions.TryGetValue(code, out var existing))
                 {
-                    foreach (var a in actions)
+                    existing.Name = GetPermissionDisplayName(code);
+                    existing.Description = $"{GetPermissionDisplayName(code)} permission";
+                }
+                else
+                {
+                    context.Permissions.Add(new Permission
                     {
-                        permissions.Add(new Permission
-                        {
-                            Id = Guid.NewGuid(),
-                            Code = $"{e}_{a}",
-                            Name = $"{a} {e.ToLower()}",
-                            Description = $"{a} {e} permission"
-                        });
+                        Id = Guid.NewGuid(),
+                        Code = code,
+                        Name = GetPermissionDisplayName(code),
+                        Description = $"{GetPermissionDisplayName(code)} permission"
+                    });
+                }
+            }
+            context.SaveChanges();
+
+            // Reload all permissions after sync
+            var allPermissions = context.Permissions.ToList();
+            var permDict = allPermissions.ToDictionary(p => p.Code);
+
+            // Roles definitions
+            var roles = new Dictionary<string, string[]>
+            {
+                ["Administrador"] = allPermissionCodes.ToArray(),
+                ["Gerente"] = new[]
+                {
+                    PermissionConstants.Dashboard_View,
+                    PermissionConstants.Products_View, PermissionConstants.Products_Create, PermissionConstants.Products_Edit, PermissionConstants.Products_Delete,
+                    PermissionConstants.Categories_View, PermissionConstants.Categories_Create, PermissionConstants.Categories_Edit, PermissionConstants.Categories_Delete,
+                    PermissionConstants.Inventory_View, PermissionConstants.Inventory_Adjust,
+                    PermissionConstants.Sales_View, PermissionConstants.Sales_Create, PermissionConstants.Sales_Cancel, PermissionConstants.Sales_Return, PermissionConstants.Sales_Discount,
+                    PermissionConstants.Tables_View, PermissionConstants.Tables_Edit,
+                    PermissionConstants.Customers_View, PermissionConstants.Customers_Create, PermissionConstants.Customers_Edit,
+                    PermissionConstants.Reports_View, PermissionConstants.Reports_Export,
+                    PermissionConstants.Settings_View,
+                    PermissionConstants.Audit_View,
+                    PermissionConstants.CashClosure_View, PermissionConstants.CashClosure_Create,
+                },
+                ["Vendedor"] = new[]
+                {
+                    PermissionConstants.Dashboard_View,
+                    PermissionConstants.Products_View,
+                    PermissionConstants.Tables_View,
+                    PermissionConstants.Customers_View,
+                    PermissionConstants.Sales_View, PermissionConstants.Sales_Create, PermissionConstants.Sales_Discount,
+                }
+            };
+
+            foreach (var (roleName, rolePermissions) in roles)
+            {
+                var role = context.Roles.FirstOrDefault(r => r.Name == roleName);
+                if (role is null)
+                {
+                    role = new Role
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = roleName,
+                        Description = $"{roleName} role",
+                        IsActive = true,
+                        CreatedDate = DateTime.UtcNow
+                    };
+                    context.Roles.Add(role);
+                    context.SaveChanges();
+                }
+
+                var existingRolePerms = context.RolePermissions.Where(rp => rp.RoleId == role.Id).ToList();
+                var existingPermissionIds = existingRolePerms.Select(rp => rp.PermissionId).ToHashSet();
+
+                foreach (var permCode in rolePermissions)
+                {
+                    if (permDict.TryGetValue(permCode, out var permission) && !existingPermissionIds.Contains(permission.Id))
+                    {
+                        context.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = permission.Id });
                     }
                 }
-                context.Permissions.AddRange(permissions);
-                context.SaveChanges();
             }
+            context.SaveChanges();
 
-            // Role: Administrator
-            Role adminRole;
-            if (!context.Roles.Any(r => r.Name == "Administrator"))
-            {
-                adminRole = new Role
-                {
-                    Id = Guid.NewGuid(),
-                    Name = "Administrator",
-                    Description = "Administrator role",
-                    IsActive = true,
-                    CreatedDate = DateTime.UtcNow
-                };
-                context.Roles.Add(adminRole);
-                context.SaveChanges();
-            }
-            else
-            {
-                adminRole = context.Roles.First(r => r.Name == "Administrator");
-            }
-
-            // Assign all permissions to admin role
-            if (!context.RolePermissions.Any(rp => rp.RoleId == adminRole.Id))
-            {
-                var allPermissions = context.Permissions.ToList();
-                var rolePerms = allPermissions.Select(p => new RolePermission { RoleId = adminRole.Id, PermissionId = p.Id }).ToList();
-                context.RolePermissions.AddRange(rolePerms);
-                context.SaveChanges();
-            }
-
-            // Create admin user with all permissions
+            // Create admin user if not exists
             if (!context.Users.Any(u => u.Username == "admin"))
             {
-                string Hash(string password)
-                {
-                    using var sha = SHA256.Create();
-                    var bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
-                    return Convert.ToBase64String(bytes);
-                }
-
+                var adminRole = context.Roles.First(r => r.Name == "Administrador");
                 var adminUser = new User
                 {
                     Id = Guid.NewGuid(),
                     Username = "admin",
                     Email = "admin@local",
-                    PasswordHash = Hash("Admin123!"),
+                    PasswordHash = HashPassword("Admin123!"),
                     FirstName = "System",
                     LastName = "Administrator",
                     IsActive = true,
@@ -213,6 +267,50 @@ public static class SetupExtension
                 context.SaveChanges();
 
                 context.UserRoles.Add(new UserRole { UserId = adminUser.Id, RoleId = adminRole.Id });
+                context.SaveChanges();
+            }
+
+            // Create gerente user if not exists
+            if (!context.Users.Any(u => u.Username == "gerente"))
+            {
+                var gerenteRole = context.Roles.First(r => r.Name == "Gerente");
+                var gerenteUser = new User
+                {
+                    Id = Guid.NewGuid(),
+                    Username = "gerente",
+                    Email = "gerente@local",
+                    PasswordHash = HashPassword("Gerente123!"),
+                    FirstName = "Gerente",
+                    LastName = "Sistema",
+                    IsActive = true,
+                    CreatedDate = DateTime.UtcNow
+                };
+                context.Users.Add(gerenteUser);
+                context.SaveChanges();
+
+                context.UserRoles.Add(new UserRole { UserId = gerenteUser.Id, RoleId = gerenteRole.Id });
+                context.SaveChanges();
+            }
+
+            // Create vendedor user if not exists
+            if (!context.Users.Any(u => u.Username == "vendedor"))
+            {
+                var vendedorRole = context.Roles.First(r => r.Name == "Vendedor");
+                var vendedorUser = new User
+                {
+                    Id = Guid.NewGuid(),
+                    Username = "vendedor",
+                    Email = "vendedor@local",
+                    PasswordHash = HashPassword("Vendedor123!"),
+                    FirstName = "Vendedor",
+                    LastName = "Sistema",
+                    IsActive = true,
+                    CreatedDate = DateTime.UtcNow
+                };
+                context.Users.Add(vendedorUser);
+                context.SaveChanges();
+
+                context.UserRoles.Add(new UserRole { UserId = vendedorUser.Id, RoleId = vendedorRole.Id });
                 context.SaveChanges();
             }
 
@@ -228,39 +326,27 @@ public static class SetupExtension
 
                 if (!context.Products.Any())
                 {
-                    //Comida
-
                     var product = new List<Product>() {
-                    //Tortas
-                    { new Product { Id = Guid.NewGuid(),  ImageUrl="https://upload.wikimedia.org/wikipedia/commons/b/bb/Torta_Cubana.jpg", Code = "Torta1", Name = "Torta Cubana", Description = "Sample", Price = 80m, Cost = 5m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://media.istockphoto.com/id/1072254522/es/foto/s%C3%A1ndwich-de-jam%C3%B3n-mexicana-torta.jpg?s=612x612&w=0&k=20&c=FHD0dEy7aLNoMmeF7p7yMt-6vadP8mkRqF4h4BtQBsg=", Code = "Torta2", Name = "Tortas Mexicanas", Description = "Sample2", Price = 100m, Cost = 12m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://www.shutterstock.com/image-photo/torta-de-suadero-mexico-type-260nw-2272204057.jpg", Code = "Torta3", Name = "Torta suadero", Description = "Sample2", Price = 120m, Cost = 12m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTDavFRJmKR2T9jyJkrq8lRoUNWF-PPi0nrsur5zHQYBgeZjdqj1OQfJOg&s=10", Code = "Torta4", Name = "Torta chilaquiles", Description = "Sample2", Price = 150m, Cost = 12m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    
-                    //Hamurguesas    
-                        
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTA3qUm-ofr97xj_W9zmEGAjeZsRimjLD6hLQYjwIilbQ&s=10", Code = "Torta5", Name = "Sencilla", Description = "Sample2", Price = 150m, Cost = 12m, CategoryId = cat2.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://www.burgerfi.com/wp-content/uploads/2025/01/classic-meat-burger-with-fries-scaled.webp", Code = "Torta6", Name = "Eanchera", Description = "Sample2", Price = 180m, Cost = 12m, CategoryId = cat2.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSXaWcizMuHTt8qOj_jQViXHyIUvw0tgejYi0bAVhlCNfKvUYQ6JUyqr4lr&s=10", Code = "Torta7", Name = "Doble", Description = "Sample2", Price = 200m, Cost = 12m, CategoryId = cat2.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-
-
-                    //Burritos
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://rumbameats.com/wp-content/uploads/2025/11/Thai-Beef-Cheek-Burritos.jpg", Code = "Torta8", Name = "Barbacoa", Description = "Sample2", Price = 100m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(),  ImageUrl="https://www.infobae.com/resizer/v2/LL7KGOM7VZFPZP4I6NCWUYZPUQ.jpg?auth=f96b70d3af64d8350e90eba7b1b70c08ed192ae09a269219074c1dcc8e0739fe&smart=true&width=1200&height=1200&quality=85g", Code = "Torta9", Name = "Mexicana", Description = "Sample2", Price = 150m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    { new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ74eTmnCARpDqlcUNNi_dEorb_92P9TYNoWmre5vy97pcXJbdhNSf07Gik&s=10", Code = "Torta10", Name = "Mega Chipotle", Description = "Sample2", Price = 220m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    //Bebidas
-
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1554866585-cd94860890b7?w=400", Code = "BEB01", Name = "Coca-Cola (Lata)", Description = "Refresco de cola 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1629203851122-3726ec8cb81e?w=400", Code = "BEB02", Name = "Coca-Cola (Botella)", Description = "Refresco de cola 600ml", Price = 28m, Cost = 14m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1624517452488-0482c42d1b0a?w=400", Code = "BEB03", Name = "Sprite", Description = "Refresco de limón 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1621266873109-3b15303defb6?w=400", Code = "BEB04", Name = "Fanta Naranja", Description = "Refresco de naranja 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://www.los-mexicanos.es/wp-content/uploads/2025/02/horchata-agua-fresca-mexicana-300x300.jpg", Code = "BEB05", Name = "Agua de Horchata", Description = "Agua fresca de horchata 500ml", Price = 25m, Cost = 5m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://www.los-mexicanos.es/wp-content/uploads/2020/05/agua-de-jamaica-receta-300x300.jpg", Code = "BEB06", Name = "Agua de Jamaica", Description = "Agua fresca de jamaica 500ml", Price = 25m, Cost = 5m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1608271451701-3ea2c02cb7b1?w=400", Code = "BEB07", Name = "Jarritos Mandarina", Description = "Refresco de mandarina 600ml", Price = 22m, Cost = 11m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://jarritos.com/wp-content/uploads/2024/11/large_jarritos-grapefruit_24ct_can_front.jpg", Code = "BEB08", Name = "Jarritos Toronja", Description = "Refresco de toronja 600ml", Price = 22m, Cost = 11m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1608889825205-6d5c5809f18d?w=400", Code = "BEB09", Name = "Corona Extra", Description = "Cerveza ligera 355ml", Price = 35m, Cost = 15m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
-                    {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1618885472179-5e474019f2a9?w=400", Code = "BEB10", Name = "Modelo Especial", Description = "Cerveza tipo lager 355ml", Price = 35m, Cost = 15m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }}
-
+                        { new Product { Id = Guid.NewGuid(),  ImageUrl="https://upload.wikimedia.org/wikipedia/commons/b/bb/Torta_Cubana.jpg", Code = "Torta1", Name = "Torta Cubana", Description = "Sample", Price = 80m, Cost = 5m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://media.istockphoto.com/id/1072254522/es/foto/s%C3%A1ndwich-de-jam%C3%B3n-mexicana-torta.jpg?s=612x612&w=0&k=20&c=FHD0dEy7aLNoMmeF7p7yMt-6vadP8mkRqF4h4BtQBsg=", Code = "Torta2", Name = "Tortas Mexicanas", Description = "Sample2", Price = 100m, Cost = 12m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://www.shutterstock.com/image-photo/torta-de-suadero-mexico-type-260nw-2272204057.jpg", Code = "Torta3", Name = "Torta suadero", Description = "Sample2", Price = 120m, Cost = 12m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTDavFRJmKR2T9jyJkrq8lRoUNWF-PPi0nrsur5zHQYBgeZjdqj1OQfJOg&s=10", Code = "Torta4", Name = "Torta chilaquiles", Description = "Sample2", Price = 150m, Cost = 12m, CategoryId = cat1.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTA3qUm-ofr97xj_W9zmEGAjeZsRimjLD6hLQYjwIilbQ&s=10", Code = "Torta5", Name = "Sencilla", Description = "Sample2", Price = 150m, Cost = 12m, CategoryId = cat2.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://www.burgerfi.com/wp-content/uploads/2025/01/classic-meat-burger-with-fries-scaled.webp", Code = "Torta6", Name = "Eanchera", Description = "Sample2", Price = 180m, Cost = 12m, CategoryId = cat2.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSXaWcizMuHTt8qOj_jQViXHyIUvw0tgejYi0bAVhlCNfKvUYQ6JUyqr4lr&s=10", Code = "Torta7", Name = "Doble", Description = "Sample2", Price = 200m, Cost = 12m, CategoryId = cat2.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://rumbameats.com/wp-content/uploads/2025/11/Thai-Beef-Cheek-Burritos.jpg", Code = "Torta8", Name = "Barbacoa", Description = "Sample2", Price = 100m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(),  ImageUrl="https://www.infobae.com/resizer/v2/LL7KGOM7VZFPZP4I6NCWUYZPUQ.jpg?auth=f96b70d3af64d8350e90eba7b1b70c08ed192ae09a269219074c1dcc8e0739fe&smart=true&width=1200&height=1200&quality=85g", Code = "Torta9", Name = "Mexicana", Description = "Sample2", Price = 150m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        { new Product { Id = Guid.NewGuid(),  ImageUrl="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ74eTmnCARpDqlcUNNi_dEorb_92P9TYNoWmre5vy97pcXJbdhNSf07Gik&s=10", Code = "Torta10", Name = "Mega Chipotle", Description = "Sample2", Price = 220m, Cost = 12m, CategoryId = cat3.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1554866585-cd94860890b7?w=400", Code = "BEB01", Name = "Coca-Cola (Lata)", Description = "Refresco de cola 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1629203851122-3726ec8cb81e?w=400", Code = "BEB02", Name = "Coca-Cola (Botella)", Description = "Refresco de cola 600ml", Price = 28m, Cost = 14m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1624517452488-0482c42d1b0a?w=400", Code = "BEB03", Name = "Sprite", Description = "Refresco de limón 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1621266873109-3b15303defb6?w=400", Code = "BEB04", Name = "Fanta Naranja", Description = "Refresco de naranja 355ml", Price = 20m, Cost = 10m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://www.los-mexicanos.es/wp-content/uploads/2025/02/horchata-agua-fresca-mexicana-300x300.jpg", Code = "BEB05", Name = "Agua de Horchata", Description = "Agua fresca de horchata 500ml", Price = 25m, Cost = 5m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://www.los-mexicanos.es/wp-content/uploads/2020/05/agua-de-jamaica-receta-300x300.jpg", Code = "BEB06", Name = "Agua de Jamaica", Description = "Agua fresca de jamaica 500ml", Price = 25m, Cost = 5m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1608271451701-3ea2c02cb7b1?w=400", Code = "BEB07", Name = "Jarritos Mandarina", Description = "Refresco de mandarina 600ml", Price = 22m, Cost = 11m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://jarritos.com/wp-content/uploads/2024/11/large_jarritos-grapefruit_24ct_can_front.jpg", Code = "BEB08", Name = "Jarritos Toronja", Description = "Refresco de toronja 600ml", Price = 22m, Cost = 11m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1608889825205-6d5c5809f18d?w=400", Code = "BEB09", Name = "Corona Extra", Description = "Cerveza ligera 355ml", Price = 35m, Cost = 15m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }},
+                        {new Product { Id = Guid.NewGuid(), ImageUrl="https://images.unsplash.com/photo-1618885472179-5e474019f2a9?w=400", Code = "BEB10", Name = "Modelo Especial", Description = "Cerveza tipo lager 355ml", Price = 35m, Cost = 15m, CategoryId = cat4.Id, IsActive = true, CreatedDate = DateTime.UtcNow }}
                     };
                     context.Products.AddRange(product);
                     context.SaveChanges();
@@ -274,13 +360,14 @@ public static class SetupExtension
                     new Setting { Id = Guid.NewGuid(), Key = "SiteName", Value = "Restaurante System", Description = "Application name" },
                     new Setting { Id = Guid.NewGuid(), Key = "Logo", Value = "....", Description = "Currency used" },
                     new Setting { Id = Guid.NewGuid(), Key = "Currency", Value = "MXM", Description = "Currency used" }
-
                 );
                 context.SaveChanges();
             }
+
+            // Tables
             if (!context.Tables.Any(t => t.Name != "Default"))
             {
-                var table=new List<Tables>()
+                var table = new List<Tables>()
                 {
                     new Tables{ Name="Mesa 1" , Code="M01", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=200, Y=150 },
                     new Tables{ Name="Mesa 2" , Code="M02", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=600, Y=100 },
@@ -297,52 +384,6 @@ public static class SetupExtension
                 context.SaveChanges();
             }
 
-                // Sales & SaleDetails (sample)
-            if (!context.Sales.Any())
-            {
-                var user = context.Users.FirstOrDefault(u => u.Username == "admin");
-                var product = context.Products.FirstOrDefault();
-
-                var table = context.Tables.FirstOrDefault(u => u.Name == "Mesa 1");
-                if (user != null && product != null && table!=null )
-                {
-                    var sale = new Sale
-                    {
-                        Id = Guid.NewGuid(),
-                        UserId = user.Id,
-                        Subtotal = product.Price,
-                        Tax = 0m,
-                        Table= table,
-                        TableId= table.Id,
-                        Total = product.Price,
-                        PaymentMethod = "Cash",
-                        Status = SaleStatus.PAID,
-                        CreatedDate = DateTime.UtcNow
-                    };
-                    context.Sales.Add(sale);
-                    context.SaveChanges();
-
-                    var saleDetail = new SaleDetail
-                    {
-                        Id = Guid.NewGuid(),
-                        SaleId = sale.Id,
-                        ProductId = product.Id,
-                        Quantity = 1,
-                        UnitPrice = product.Price,
-                        Subtotal = product.Price
-                    };
-                    context.SaleDetails.Add(saleDetail);
-                    context.SaveChanges();
-                }
-            }
-
-            // Audit log sample
-            if (!context.AuditLogs.Any())
-            {
-                context.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), Action = "Seed", EntityName = "System", EntityId = null, UserId = null, CreatedDate = DateTime.UtcNow });
-                context.SaveChanges();
-            }
-
             Log.Information("Seeding finished");
         }
         catch (Exception ex)
@@ -350,6 +391,19 @@ public static class SetupExtension
             Log.Error(ex, "Error seeding database");
             throw;
         }
+    }
+
+    private static string HashPassword(string password)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(password));
+        return Convert.ToBase64String(bytes);
+    }
+
+    private static string GetPermissionDisplayName(string code)
+    {
+        var parts = code.Split('.');
+        if (parts.Length != 2) return code;
+        return $"{parts[1]} {parts[0]}";
     }
 
     public static void ConfigurePipeline(this WebApplication app)
@@ -361,13 +415,13 @@ public static class SetupExtension
             {
                 context.Response.StatusCode = 500;
                 context.Response.ContentType = "application/json";
-                
+
                 var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
                 if (error != null)
                 {
                     var ex = error.Error;
                     Log.Error(ex, "Unhandled exception");
-                    
+
                     await context.Response.WriteAsJsonAsync(new
                     {
                         error = "An error occurred processing your request",
@@ -399,5 +453,4 @@ public static class SetupExtension
         // Redirect root to swagger UI so visiting / opens the API docs in development
         app.MapGet("/", () => Results.Redirect("/swagger"));
     }
-
 }

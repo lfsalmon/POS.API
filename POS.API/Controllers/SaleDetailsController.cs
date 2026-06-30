@@ -1,4 +1,6 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using POS.Domain.Constants;
 using POS.Domain.DTOs;
 using POS.Domain.Models;
 using POS.Domain.Results;
@@ -7,13 +9,23 @@ using POS.Services.Interfaces;
 namespace POS.API.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class SaleDetailsController : ControllerBase
 {
     private readonly IGenericService<SaleDetail, SaleDetailDto> _service;
-    public SaleDetailsController(IGenericService<SaleDetail, SaleDetailDto> service) => _service = service;
+    private readonly ICurrentUserService _currentUser;
+    private readonly IAuditService _auditService;
+
+    public SaleDetailsController(IGenericService<SaleDetail, SaleDetailDto> service, ICurrentUserService currentUser, IAuditService auditService)
+    {
+        _service = service;
+        _currentUser = currentUser;
+        _auditService = auditService;
+    }
 
     [HttpGet]
+    [Authorize(Policy = PermissionConstants.Sales_View)]
     public async Task<IActionResult> GetAll([FromQuery] PaginationParams pagination)
     {
         var result = await _service.GetPagedAsync(pagination);
@@ -22,6 +34,7 @@ public class SaleDetailsController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [Authorize(Policy = PermissionConstants.Sales_View)]
     public async Task<IActionResult> Get(Guid id)
     {
         var result = await _service.GetByIdAsync(id);
@@ -30,6 +43,7 @@ public class SaleDetailsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = PermissionConstants.Sales_Create)]
     public async Task<IActionResult> Create(SaleDetailDto dto)
     {
         var result = await _service.CreateAsync(dto);
@@ -38,6 +52,7 @@ public class SaleDetailsController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Policy = PermissionConstants.Sales_Edit)]
     public async Task<IActionResult> Update(Guid id, SaleDetailDto dto)
     {
         if (id != dto.Id) return BadRequest(OperationResult<SaleDetailDto>.Failure("Id mismatch"));
@@ -47,6 +62,7 @@ public class SaleDetailsController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = PermissionConstants.Sales_Cancel)]
     public async Task<IActionResult> Delete(Guid id)
     {
         var dto = new SaleDetailDto { Id = id };
