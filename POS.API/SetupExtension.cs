@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using POS.API.Realtime.Hubs;
+using POS.API.Realtime.Services;
 using POS.Data.Context;
 using POS.Domain.Constants;
 using POS.Domain.DTOs;
@@ -56,6 +58,12 @@ public static class SetupExtension
         // Swagger
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
+        builder.Services.AddSignalR()
+            .AddJsonProtocol(options =>
+            {
+                options.PayloadSerializerOptions.ReferenceHandler =
+                    System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+            });
 
         // JWT Authentication
         var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -82,6 +90,21 @@ public static class SetupExtension
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
                     ValidateLifetime = true
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/api/realtime/pos"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
                 };
             });
         }
@@ -135,6 +158,7 @@ public static class SetupExtension
         builder.Services.AddScoped<ISaleService, SaleService>();
         builder.Services.AddScoped<ITablesService, TablesService>();
         builder.Services.AddScoped<ICashClosureService, CashClosureService>();
+        builder.Services.AddScoped<IRealtimeService, RealtimeService>();
     }
 
     public static void ApplyMigrations(this WebApplication app)
@@ -453,6 +477,7 @@ public static class SetupExtension
 
         // Map controllers
         app.MapControllers();
+        app.MapHub<PosHub>("/api/realtime/pos");
 
         // Redirect root to swagger UI so visiting / opens the API docs in development
         app.MapGet("/", () => Results.Redirect("/swagger"));

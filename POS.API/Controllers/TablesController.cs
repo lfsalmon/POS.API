@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using POS.API.Realtime.Models;
+using POS.API.Realtime.Services;
 using POS.Domain.Constants;
 using POS.Domain.DTOs;
 using POS.Domain.Models;
@@ -18,12 +20,14 @@ public class TablesController : ControllerBase
     private readonly ITablesService _service;
     private readonly IAuditService _auditService;
     private readonly ICurrentUserService _currentUser;
+    private readonly IRealtimeService _realtimeService;
 
-    public TablesController(ITablesService service, IAuditService auditService, ICurrentUserService currentUser)
+    public TablesController(ITablesService service, IAuditService auditService, ICurrentUserService currentUser, IRealtimeService realtimeService)
     {
         _service = service;
         _auditService = auditService;
         _currentUser = currentUser;
+        _realtimeService = realtimeService;
     }
 
     [HttpGet]
@@ -79,6 +83,12 @@ public class TablesController : ControllerBase
             ReferenceHandler = ReferenceHandler.IgnoreCycles
         };
         await _auditService.LogAsync("Table", id, "Update", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), _currentUser.GetUserId());
+        await _realtimeService.PublishAsync(new RealtimeEvent
+        {
+            EventType = RealtimeEventTypes.TableStatusChanged,
+            EntityId = result.Data!.Id.ToString(),
+            Payload = result.Data
+        });
         return Ok(result);
     }
 
