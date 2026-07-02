@@ -17,6 +17,7 @@ public class TablesRepository : GenericRepository<Tables, TableDto>, ITablesRepo
     {
         var entities = await _db.Tables
             .Include(t => t.Sales)
+                .ThenInclude(s => s.Details)
             .ToListAsync();
 
         return entities.Select(MapToDto).ToList();
