@@ -64,7 +64,8 @@ public class GenericRepository<TEntity, TDto> : IGenericRepository<TEntity, TDto
     {
         var entity = await _db.Set<TEntity>().FindAsync(dto.Id);
         if (entity is null) return null;
-        _db.Set<TEntity>().Remove(entity); 
+        _db.Set<TEntity>().Remove(entity);
+        await _db.SaveChangesAsync();
         return dto;
     }
 

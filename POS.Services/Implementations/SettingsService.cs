@@ -20,13 +20,23 @@ namespace POS.Services.Implementations
 
         public async Task<OperationResult<List<SettingDto>>> GetAllsettingsAsync()
         {
-            var result =await  (_repo as ISettingsRepository).GetSetttings();
-            if (result == null) 
+            var result = await (_repo as ISettingsRepository).GetSetttings();
+            if (result == null)
             {
                 return OperationResult<List<SettingDto>>.Failure("Failed to retrieve settings.");
             }
             return OperationResult<List<SettingDto>>.Success(result);
+        }
 
+        public async Task<OperationResult<List<PublicSettingDto>>> GetPublicSettingsAsync()
+        {
+            var result = await (_repo as ISettingsRepository).GetSetttings();
+            var publicSettings = (result ?? []).Select(s => new PublicSettingDto
+            {
+                Key = s.Key ?? string.Empty,
+                Value = s.Value ?? string.Empty
+            }).ToList();
+            return OperationResult<List<PublicSettingDto>>.Success(publicSettings);
         }
     }
 }

@@ -1,4 +1,6 @@
-﻿using POS.Domain.DTOs;
+﻿using Microsoft.EntityFrameworkCore;
+using POS.Data.Context;
+using POS.Domain.DTOs;
 using POS.Domain.Models;
 using POS.Domain.Models.enums;
 using POS.Domain.Results;
@@ -11,13 +13,16 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
 {
     private readonly ISaleRepository _saleRepository;
     private readonly ITablesRepository _tableRepository;
+    private readonly POSContext _db;
 
     public SaleService(
         ISaleRepository saleRepository,
-        ITablesRepository tableRepository) : base(saleRepository)
+        ITablesRepository tableRepository,
+        POSContext db) : base(saleRepository)
     {
         _saleRepository = saleRepository;
         _tableRepository = tableRepository;
+        _db = db;
     }
 
     public override async Task<OperationResult<SaleDto>> CreateAsync(SaleDto dto)
@@ -44,8 +49,20 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
                         $"Problema con la tabla, favor de confirmar que este correcta la tabla {dto.TableID}");
                 }
 
+                await using var transaction = await _db.Database.BeginTransactionAsync();
+
                 tableEntity.TableStatus = TableStatus.Occupied;
+                var result = await base.CreateAsync(dto);
+                if (!result.IsSuccess)
+                {
+                    await transaction.RollbackAsync();
+                    return result;
+                }
+
+                await transaction.CommitAsync();
+                return result;
             }
+
             return await base.CreateAsync(dto);
         }
         catch (Exception ex)
@@ -71,7 +88,18 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
                     var tableEntity = await _tableRepository.GetEntityByIdAsync(tableId.Value);
                     if (tableEntity is not null)
                     {
+                        await using var transaction = await _db.Database.BeginTransactionAsync();
+
                         tableEntity.TableStatus = TableStatus.Available;
+                        var updateResult = await _saleRepository.UpdateWithDetailsAsync(dto);
+                        if (updateResult is null)
+                        {
+                            await transaction.RollbackAsync();
+                            return OperationResult<SaleDto>.Failure("Error al actualizar la venta.");
+                        }
+
+                        await transaction.CommitAsync();
+                        return OperationResult<SaleDto>.Success(updateResult);
                     }
                 }
             }
@@ -81,6 +109,10 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
                 return OperationResult<SaleDto>.Failure("Error al actualizar la venta.");
 
             return OperationResult<SaleDto>.Success(result);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
