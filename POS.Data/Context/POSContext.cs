@@ -73,6 +73,14 @@ public class POSContext : DbContext
         modelBuilder.Entity<Sale>()
             .Property(s => s.Status)
             .HasConversion<string>();
+        modelBuilder.Entity<Sale>()
+            .Property(s => s.RowVersion)
+            .IsRowVersion();
+
+        modelBuilder.Entity<Sale>()
+            .HasIndex(s => new { s.TableId, s.Status })
+            .HasFilter("[Status] = 'PENDING' AND [TableId] IS NOT NULL")
+            .IsUnique();
 
         modelBuilder.Entity<CashClosure>()
             .Property(c => c.Folio)

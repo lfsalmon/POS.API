@@ -17,6 +17,7 @@ public class Sale
     public SaleStatus Status { get; set; } = SaleStatus.PENDING;
     public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedDate { get; set; }
+    public byte[] RowVersion { get; set; } = [];
 
     public ICollection<SaleDetail>? Details { get; set; }
 }

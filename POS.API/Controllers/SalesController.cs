@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using POS.API.Realtime.Models;
 using POS.API.Realtime.Services;
 using POS.Domain.Constants;
@@ -82,15 +83,22 @@ public class SalesController : ControllerBase
     public async Task<IActionResult> Update(Guid id, SaleDto dto)
     {
         if (id != dto.Id) return BadRequest(OperationResult<SaleDto>.Failure("Id mismatch"));
-        var result = await _saleService.UpdateAsync(dto);
-        if (!result.IsSuccess) return BadRequest(result);
-        var options = new JsonSerializerOptions
+        try
         {
-            ReferenceHandler = ReferenceHandler.IgnoreCycles
-        };
-        await _auditService.LogAsync("Sale", id, "Update", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), _currentUser.GetUserId());
-        await PublishSaleStatusRealtimeEventsAsync(result.Data!);
-        return Ok(result);
+            var result = await _saleService.UpdateAsync(dto);
+            if (!result.IsSuccess) return BadRequest(result);
+            var options = new JsonSerializerOptions
+            {
+                ReferenceHandler = ReferenceHandler.IgnoreCycles
+            };
+            await _auditService.LogAsync("Sale", id, "Update", null, System.Text.Json.JsonSerializer.Serialize(result.Data, options), _currentUser.GetUserId());
+            await PublishSaleStatusRealtimeEventsAsync(result.Data!);
+            return Ok(result);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            return Conflict(OperationResult<SaleDto>.Failure(ex.Message));
+        }
     }
 
     [HttpDelete("{id}")]

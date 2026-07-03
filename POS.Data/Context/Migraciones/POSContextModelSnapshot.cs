@@ -265,9 +265,15 @@ namespace POS.Data.Context.Migraciones
                     b.Property<string>("PaymentMethod")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal>("Subtotal")
                         .HasColumnType("decimal(18,2)");
@@ -292,9 +298,11 @@ namespace POS.Data.Context.Migraciones
                     b.HasIndex("Folio")
                         .IsUnique();
 
-                    b.HasIndex("TableId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TableId", "Status")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'PENDING' AND [TableId] IS NOT NULL");
 
                     b.ToTable("Sales");
                 });

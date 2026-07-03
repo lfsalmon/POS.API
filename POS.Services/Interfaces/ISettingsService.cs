@@ -12,6 +12,6 @@ namespace POS.Services.Interfaces;
 
 public interface ISettingsService : IGenericService<Setting, SettingDto>
 {
-    public Task<OperationResult<List<SettingDto>>> GetAllsettingsAsync(); 
-
+    public Task<OperationResult<List<SettingDto>>> GetAllsettingsAsync();
+    public Task<OperationResult<List<PublicSettingDto>>> GetPublicSettingsAsync();
 }

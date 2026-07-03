@@ -17,5 +17,6 @@ public class SaleDto : GenericDto
     public SaleStatus Status { get; set; }
     public DateTime CreatedDate { get; set; }
     public DateTime? UpdatedDate { get; set; }
+    public string? RowVersion { get; set; }
     public IEnumerable<SaleDetailDto>? Details { get; set; }
 }

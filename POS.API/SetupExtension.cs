@@ -6,6 +6,7 @@ using POS.API.Realtime.Services;
 using POS.Data.Context;
 using POS.Domain.Constants;
 using POS.Domain.DTOs;
+using POS.Domain.Helpers;
 using POS.Domain.Models;
 using POS.Domain.Models.enums;
 using POS.Repositories.Implementations;
@@ -14,7 +15,6 @@ using POS.Repositories.Interfaces.SalesPage;
 using POS.Services.Implementations;
 using POS.Services.Interfaces;
 using Serilog;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 
@@ -285,7 +285,7 @@ public static class SetupExtension
                     Id = Guid.NewGuid(),
                     Username = "admin",
                     Email = "admin@local",
-                    PasswordHash = HashPassword("Admin123!"),
+                    PasswordHash = PasswordHelper.Hash(app.Configuration["SeedPasswords:Admin"] ?? "Admin123!"),
                     FirstName = "System",
                     LastName = "Administrator",
                     IsActive = true,
@@ -307,7 +307,7 @@ public static class SetupExtension
                     Id = Guid.NewGuid(),
                     Username = "gerente",
                     Email = "gerente@local",
-                    PasswordHash = HashPassword("Gerente123!"),
+                    PasswordHash = PasswordHelper.Hash(app.Configuration["SeedPasswords:Gerente"] ?? "Gerente123!"),
                     FirstName = "Gerente",
                     LastName = "Sistema",
                     IsActive = true,
@@ -329,7 +329,7 @@ public static class SetupExtension
                     Id = Guid.NewGuid(),
                     Username = "vendedor",
                     Email = "vendedor@local",
-                    PasswordHash = HashPassword("Vendedor123!"),
+                    PasswordHash = PasswordHelper.Hash(app.Configuration["SeedPasswords:Vendedor"] ?? "Vendedor123!"),
                     FirstName = "Vendedor",
                     LastName = "Sistema",
                     IsActive = true,
@@ -419,12 +419,6 @@ public static class SetupExtension
             Log.Error(ex, "Error seeding database");
             throw;
         }
-    }
-
-    private static string HashPassword(string password)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(password));
-        return Convert.ToBase64String(bytes);
     }
 
     private static string GetPermissionDisplayName(string code)

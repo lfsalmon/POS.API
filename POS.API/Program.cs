@@ -5,7 +5,7 @@ Log.Logger = new LoggerConfiguration()
     .Enrich.FromLogContext()
     .WriteTo.Console()
     .WriteTo.File(
-        "Logs/clinic-history-.log",
+        "Logs/pos-api-.log",
         rollingInterval: RollingInterval.Day)
     .CreateLogger();
 var builder = WebApplication.CreateBuilder(args);

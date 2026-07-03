@@ -14,11 +14,13 @@ public class MappingProfile : Profile
         CreateMap<Tables, TableDto>().ReverseMap();
         CreateMap<Product, ProductDto>().ReverseMap();
         CreateMap<Category, CategoryDto>().ReverseMap();
-        CreateMap<Sale, SaleDto>();
+        CreateMap<Sale, SaleDto>()
+            .ForMember(dto => dto.RowVersion, opt => opt.MapFrom(src => Convert.ToBase64String(src.RowVersion)));
         CreateMap<SaleDto, Sale>()
             .ForMember(sale => sale.Folio, options => options.Ignore())
             .ForMember(sale => sale.CreatedDate, options => options.Ignore())
-            .ForMember(sale => sale.UpdatedDate, options => options.Ignore());
+            .ForMember(sale => sale.UpdatedDate, options => options.Ignore())
+            .ForMember(sale => sale.RowVersion, opt => opt.MapFrom(src => Convert.FromBase64String(src.RowVersion ?? "")));
         CreateMap<CashClosurePaymentSummary, CashClosurePaymentSummaryDto>();
         CreateMap<CashClosure, CashClosureDto>()
             .ForMember(dto => dto.UserName, options => options.Ignore());

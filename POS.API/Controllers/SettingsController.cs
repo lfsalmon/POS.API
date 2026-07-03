@@ -26,12 +26,19 @@ public class SettingsController : ControllerBase
     }
 
     [AllowAnonymous]
+    [HttpGet("public")]
+    public async Task<IActionResult> GetPublicSettings()
+    {
+        var result = await _service.GetPublicSettingsAsync();
+        return Ok(result.Data ?? []);
+    }
+
+    [Authorize]
     [HttpGet("AllSettings")]
     public async Task<IActionResult> AllSettings()
     {
         var result = await _service.GetAllsettingsAsync();
-        if (!result.IsSuccess) return BadRequest(result);
-        return Ok(result.Data);
+        return Ok(result.Data ?? []);
     }
 
     [Authorize]

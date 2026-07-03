@@ -39,6 +39,16 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
             .Include(s => s.Details)
             .FirstOrDefaultAsync(s => s.Id == dto.Id);
         if (sale is null) return null;
+
+        var incomingVersion = string.IsNullOrEmpty(dto.RowVersion)
+            ? null
+            : Convert.FromBase64String(dto.RowVersion);
+        if (incomingVersion is not null && !sale.RowVersion.AsSpan().SequenceEqual(incomingVersion))
+        {
+            throw new DbUpdateConcurrencyException(
+                "La venta fue modificada por otro usuario. Recargue los datos e intente de nuevo.");
+        }
+
         sale.Status = dto.Status;
         sale.PaymentMethod = dto.PaymentMethod;
         sale.Tax = dto.Tax;
@@ -46,7 +56,6 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
         sale.Total = dto.Details?.Sum(x => x.Subtotal) ?? 0;
         sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
         await _db.SaveChangesAsync();
-       
 
         return MapToDto(sale);
     }
