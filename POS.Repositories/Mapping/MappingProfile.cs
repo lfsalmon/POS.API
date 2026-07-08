@@ -20,7 +20,7 @@ public class MappingProfile : Profile
             .ForMember(sale => sale.Folio, options => options.Ignore())
             .ForMember(sale => sale.CreatedDate, options => options.Ignore())
             .ForMember(sale => sale.UpdatedDate, options => options.Ignore())
-            .ForMember(sale => sale.RowVersion, opt => opt.MapFrom(src => Convert.FromBase64String(src.RowVersion ?? "")));
+            .ForMember(sale => sale.RowVersion, opt => opt.MapFrom(src => string.IsNullOrEmpty(src.RowVersion) ? null : Convert.FromBase64String(src.RowVersion)));
         CreateMap<CashClosurePaymentSummary, CashClosurePaymentSummaryDto>();
         CreateMap<CashClosure, CashClosureDto>()
             .ForMember(dto => dto.UserName, options => options.Ignore());

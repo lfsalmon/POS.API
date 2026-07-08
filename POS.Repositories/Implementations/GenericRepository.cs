@@ -34,9 +34,11 @@ public class GenericRepository<TEntity, TDto> : IGenericRepository<TEntity, TDto
     {
         var query = _db.Set<TEntity>().AsQueryable();
         var total = await query.CountAsync();
-        var items = await query.Skip((pagination.PageNumber - 1) * pagination.PageSize)
-                               .Take(pagination.PageSize)
-                               .ToListAsync();
+        var items = await query
+            .OrderBy(e => EF.Property<Guid>(e, "Id"))
+            .Skip((pagination.PageNumber - 1) * pagination.PageSize)
+            .Take(pagination.PageSize)
+            .ToListAsync();
         var dtos = items.Select(MapToDto).ToList();
         var paged = new PagedResult<TDto>(dtos, pagination.PageNumber, pagination.PageSize, total);
         return paged;
@@ -69,7 +71,11 @@ public class GenericRepository<TEntity, TDto> : IGenericRepository<TEntity, TDto
         return dto;
     }
 
-    public virtual async Task<List<TDto>> GetAll()=> _db.Set<TEntity>().AsQueryable().Select(MapToDto).ToList();
+    public virtual async Task<List<TDto>> GetAll()
+    {
+        var entities = await _db.Set<TEntity>().ToListAsync();
+        return entities.Select(MapToDto).ToList();
+    }
         
    
 }

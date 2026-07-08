@@ -120,6 +120,19 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
         }
     }
 
+    public async Task<OperationResult<PagedResult<SaleDto>>> GetFilteredPagedAsync(PaginationParams pagination, DateTime? startDate, DateTime? endDate, string? status)
+    {
+        try
+        {
+            var result = await _saleRepository.GetPagedFilteredAsync(pagination, startDate, endDate, status);
+            return OperationResult<PagedResult<SaleDto>>.Success(result);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<PagedResult<SaleDto>>.Failure(ex.Message);
+        }
+    }
+
     public async Task<OperationResult<SaleDto>> GetPendingByTableIdAsync(Guid tableId)
     {
         try
