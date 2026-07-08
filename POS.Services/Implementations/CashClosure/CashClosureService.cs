@@ -5,6 +5,7 @@ using POS.Domain.Models;
 using POS.Domain.Results;
 using POS.Repositories.Interfaces;
 using POS.Services.Interfaces;
+using System.Data;
 
 namespace POS.Services.Implementations;
 
@@ -79,6 +80,9 @@ public class CashClosureService : ICashClosureService
             if (user is null)
                 return OperationResult<CashClosureDto>.Failure("Usuario no encontrado.");
 
+            await using var transaction = await _db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable);
+
             var lastClosure = await _repository.GetLastClosureAsync();
             var since = lastClosure?.CreatedDate ?? DateTime.MinValue;
             var period = await _repository.GetSalesSinceAsync(since);
@@ -123,6 +127,7 @@ public class CashClosureService : ICashClosureService
             };
 
             var saved = await _repository.AddAsync(closure);
+            await transaction.CommitAsync();
             var result = await _repository.GetByIdAsync(saved.Id);
 
             return OperationResult<CashClosureDto>.Success(result!);

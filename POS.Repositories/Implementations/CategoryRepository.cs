@@ -22,6 +22,7 @@ public class CategoryRepository : GenericRepository<Category, CategoryDto>, IGen
 
         var total = await query.CountAsync();
         var items = await query
+            .OrderBy(c => EF.Property<Guid>(c, "Id"))
             .Skip((pagination.PageNumber - 1) * pagination.PageSize)
             .Take(pagination.PageSize)
             .ToListAsync();
