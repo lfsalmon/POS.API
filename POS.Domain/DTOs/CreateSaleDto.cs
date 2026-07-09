@@ -14,4 +14,5 @@ public class CreateSaleDetailDto
 {
     public Guid ProductId { get; set; }
     public decimal Quantity { get; set; }
+    public int Orden { get; set; }
 }

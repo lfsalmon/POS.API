@@ -59,6 +59,15 @@ public class SalesController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("delivery-comanda")]
+    [Authorize(Policy = PermissionConstants.Sales_View)]
+    public async Task<IActionResult> GetDeliveryComanda()
+    {
+        var result = await _saleService.GetOrCreateDailyComandaAsync();
+        if (!result.IsSuccess) return BadRequest(result);
+        return Ok(result);
+    }
+
     [HttpPost]
     [Authorize(Policy = PermissionConstants.Sales_Create)]
     public async Task<IActionResult> Create(SaleDto dto)

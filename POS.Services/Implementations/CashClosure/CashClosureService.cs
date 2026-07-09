@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using POS.Data.Context;
 using POS.Domain.DTOs.CashClosure;
 using POS.Domain.Models;
+using POS.Domain.Models.enums;
 using POS.Domain.Results;
 using POS.Repositories.Interfaces;
 using POS.Services.Interfaces;
@@ -78,6 +79,20 @@ public class CashClosureService : ICashClosureService
             var user = await _db.Users.FindAsync(userId);
             if (user is null)
                 return OperationResult<CashClosureDto>.Failure("Usuario no encontrado.");
+
+            var deliveryTable = await _db.Tables
+                .FirstOrDefaultAsync(t => t.TableType == TableType.Delivery);
+            if (deliveryTable is not null)
+            {
+                var deliveryComanda = await _db.Sales
+                    .FirstOrDefaultAsync(s => s.TableId == deliveryTable.Id && s.Status == SaleStatus.PENDING);
+                if (deliveryComanda is not null)
+                {
+                    deliveryComanda.Status = SaleStatus.PAID;
+                    deliveryComanda.UpdatedDate = DateTime.UtcNow;
+                    deliveryTable.TableStatus = TableStatus.Available;
+                }
+            }
 
             var lastClosure = await _repository.GetLastClosureAsync();
             var since = lastClosure?.CreatedDate ?? DateTime.MinValue;

@@ -49,12 +49,30 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
                 "La venta fue modificada por otro usuario. Recargue los datos e intente de nuevo.");
         }
 
+        var isDelibverytable=await _db.Tables.FirstOrDefaultAsync(x => x.Id == dto.TableID);
+
+        if (isDelibverytable?.TableType == Domain.Models.enums.TableType.Delivery)
+        {
+            var lastSale = (sale?.Details?.Max(x => x.Orden) ?? 0) ;
+            foreach (var detail in dto.Details)
+            {
+                if (detail.Orden == 0)
+                {
+                    detail.Orden = lastSale+1;
+                }
+                sale.Details.Add(_mapper.Map<SaleDetail>(detail));
+            }
+        }
+        else
+        {
+            sale.Details = dto.Details.Select(x => _mapper.Map<SaleDetail>(x)).ToList();
+        }
         sale.Status = dto.Status;
         sale.PaymentMethod = dto.PaymentMethod;
         sale.Tax = dto.Tax;
         sale.Subtotal = dto.Details?.Sum(x => x.Subtotal) ?? 0;
         sale.Total = dto.Details?.Sum(x => x.Subtotal) ?? 0;
-        sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
+        //sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
         await _db.SaveChangesAsync();
 
         return MapToDto(sale);

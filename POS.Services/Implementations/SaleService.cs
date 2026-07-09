@@ -49,6 +49,13 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
                         $"Problema con la tabla, favor de confirmar que este correcta la tabla {dto.TableID}");
                 }
 
+                if (tableEntity.TableType == TableType.Delivery && dto.Details is not null)
+                {
+                    int orden = 0;
+                    foreach (var detail in dto.Details)
+                        detail.Orden = ++orden;
+                }
+
                 await using var transaction = await _db.Database.BeginTransactionAsync();
 
                 tableEntity.TableStatus = TableStatus.Occupied;
@@ -128,6 +135,37 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
             if (sale is null)
                 return OperationResult<SaleDto>.Failure("No hay venta pendiente para esta mesa.");
             return OperationResult<SaleDto>.Success(sale);
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<SaleDto>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<OperationResult<SaleDto>> GetOrCreateDailyComandaAsync()
+    {
+        try
+        {
+            var deliveryTable = await _db.Tables
+                .FirstOrDefaultAsync(t => t.TableType == TableType.Delivery);
+            if (deliveryTable is null)
+                return OperationResult<SaleDto>.Failure("No se encontró la mesa de Delivery configurada.");
+
+            var existing = await _saleRepository.GetPendingByTableIdAsync(deliveryTable.Id);
+            if (existing is not null)
+                return OperationResult<SaleDto>.Success(existing);
+
+            var newSaleDto = new SaleDto
+            {
+                Status = SaleStatus.PENDING,
+                TableID = deliveryTable.Id,
+                Subtotal = 0,
+                Tax = 0,
+                Total = 0,
+                Details = []
+            };
+
+            return await CreateAsync(newSaleDto);
         }
         catch (Exception ex)
         {

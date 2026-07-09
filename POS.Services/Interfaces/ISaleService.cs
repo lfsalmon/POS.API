@@ -7,4 +7,5 @@ namespace POS.Services.Interfaces;
 public interface ISaleService : IGenericService<Sale, SaleDto>
 {
     Task<OperationResult<SaleDto>> GetPendingByTableIdAsync(Guid tableId);
+    Task<OperationResult<SaleDto>> GetOrCreateDailyComandaAsync();
 }
