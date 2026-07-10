@@ -5,7 +5,8 @@ namespace POS.Domain.DTOs;
 public class SaleDetailDto : GenericDto
 {
     public Guid SaleId { get; set; }
-
+    
+    public int Orden { get; set; }
     [Required(ErrorMessage = "El producto es requerido")]
     public Guid ProductId { get; set; }
 

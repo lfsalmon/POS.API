@@ -238,11 +238,9 @@ public static class SetupExtension
                 },
                 ["Vendedor"] = new[]
                 {
-                    PermissionConstants.Dashboard_View,
                     PermissionConstants.Products_View,
                     PermissionConstants.Tables_View,
-                    PermissionConstants.Customers_View,
-                    PermissionConstants.Sales_View, PermissionConstants.Sales_Create, PermissionConstants.Sales_Discount,
+                    PermissionConstants.Sales_View, PermissionConstants.Sales_Create, PermissionConstants.Sales_Edit, PermissionConstants.Sales_Discount,
                 }
             };
 

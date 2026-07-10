@@ -20,4 +20,5 @@ public class CreateSaleDetailDto
 
     [Range(0.01, double.MaxValue, ErrorMessage = "La cantidad debe ser mayor a 0")]
     public decimal Quantity { get; set; }
+    public int Orden { get; set; }
 }
