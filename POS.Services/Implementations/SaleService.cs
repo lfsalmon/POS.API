@@ -49,12 +49,13 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
                         $"Problema con la tabla, favor de confirmar que este correcta la tabla {dto.TableID}");
                 }
 
-                if (tableEntity.TableType == TableType.Delivery && dto.Details is not null)
-                {
-                    int orden = 0;
-                    foreach (var detail in dto.Details)
-                        detail.Orden = ++orden;
-                }
+                //if (tableEntity.TableType == TableType.Delivery && dto.Details is not null)
+                //{
+
+                //}
+                var nextOrden = dto.Details.Any() ? dto.Details.Max(d => d.Orden) + 1 : 1;
+                foreach (var detail in dto.Details)
+                    detail.Orden = nextOrden;
 
                 await using var transaction = await _db.Database.BeginTransactionAsync();
 

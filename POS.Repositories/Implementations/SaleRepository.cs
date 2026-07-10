@@ -49,30 +49,41 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
                 "La venta fue modificada por otro usuario. Recargue los datos e intente de nuevo.");
         }
 
-        var isDelibverytable=await _db.Tables.FirstOrDefaultAsync(x => x.Id == dto.TableID);
+        // Sync: incoming detail IDs
+        var incomingIds = dto.Details?.Where(d => d.Id != Guid.Empty).Select(d => d.Id).ToHashSet() ?? [];
 
-        if (isDelibverytable?.TableType == Domain.Models.enums.TableType.Delivery)
+        // Remove details not present in incoming list
+        var toRemove = sale.Details.Where(d => !incomingIds.Contains(d.Id)).ToList();
+        foreach (var detail in toRemove)
+            sale.Details.Remove(detail);
+
+        // Upsert: update existing, insert new with next Orden
+        var nextOrden = sale.Details.Any() ? sale.Details.Max(d => d.Orden) + 1 : 1;
+        foreach (var detailDto in dto.Details ?? [])
         {
-            var lastSale = (sale?.Details?.Max(x => x.Orden) ?? 0) ;
-            foreach (var detail in dto.Details)
+            var existing = detailDto.Id != Guid.Empty
+                ? sale.Details.FirstOrDefault(d => d.Id == detailDto.Id)
+                : null;
+            if (existing != null)
             {
-                if (detail.Orden == 0)
-                {
-                    detail.Orden = lastSale+1;
-                }
-                sale.Details.Add(_mapper.Map<SaleDetail>(detail));
+                existing.Quantity = detailDto.Quantity;
+                existing.UnitPrice = detailDto.UnitPrice;
+                existing.Subtotal = detailDto.Subtotal;
+            }
+            else
+            {
+                var entity = _mapper.Map<SaleDetail>(detailDto);
+                if (entity.Orden == 0)
+                    entity.Orden = nextOrden;
+                sale.Details.Add(entity);
             }
         }
-        else
-        {
-            sale.Details = dto.Details.Select(x => _mapper.Map<SaleDetail>(x)).ToList();
-        }
+
         sale.Status = dto.Status;
         sale.PaymentMethod = dto.PaymentMethod;
         sale.Tax = dto.Tax;
-        sale.Subtotal = dto.Details?.Sum(x => x.Subtotal) ?? 0;
-        sale.Total = dto.Details?.Sum(x => x.Subtotal) ?? 0;
-        //sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
+        sale.Subtotal = sale.Details.Sum(d => d.Subtotal);
+        sale.Total = sale.Details.Sum(d => d.Subtotal);
         await _db.SaveChangesAsync();
 
         return MapToDto(sale);
