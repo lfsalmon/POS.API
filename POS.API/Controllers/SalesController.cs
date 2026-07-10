@@ -34,9 +34,19 @@ public class SalesController : ControllerBase
 
     [HttpGet]
     [Authorize(Policy = PermissionConstants.Sales_View)]
-    public async Task<IActionResult> GetAll([FromQuery] PaginationParams pagination)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] PaginationParams pagination,
+        [FromQuery] DateTime? startDate,
+        [FromQuery] DateTime? endDate,
+        [FromQuery] string? status)
     {
-        var result = await _saleService.GetPagedAsync(pagination);
+        OperationResult<PagedResult<SaleDto>> result;
+
+        if (startDate.HasValue || endDate.HasValue || !string.IsNullOrEmpty(status))
+            result = await _saleService.GetFilteredPagedAsync(pagination, startDate, endDate, status);
+        else
+            result = await _saleService.GetPagedAsync(pagination);
+
         if (!result.IsSuccess) return BadRequest(result);
         return Ok(result);
     }

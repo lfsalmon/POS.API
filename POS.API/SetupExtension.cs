@@ -67,47 +67,46 @@ public static class SetupExtension
 
         // JWT Authentication
         var jwtSection = builder.Configuration.GetSection("Jwt");
-        var jwtKey = jwtSection.GetValue<string>("Key");
+        var jwtKey = jwtSection.GetValue<string>("Key")
+            ?? throw new InvalidOperationException(
+                "JWT Key is not configured. Set Jwt:Key in appsettings, environment variables, or user secrets.");
         var jwtIssuer = jwtSection.GetValue<string>("Issuer");
         var jwtAudience = jwtSection.GetValue<string>("Audience");
 
-        if (!string.IsNullOrEmpty(jwtKey))
+        builder.Services.AddAuthentication(options =>
         {
-            builder.Services.AddAuthentication(options =>
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        }).AddJwtBearer(options =>
+        {
+            options.RequireHttpsMetadata = builder.Environment.IsProduction();
+            options.SaveToken = true;
+            options.TokenValidationParameters = new TokenValidationParameters
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            }).AddJwtBearer(options =>
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                ValidateLifetime = true
+            };
+            options.Events = new JwtBearerEvents
             {
-                options.RequireHttpsMetadata = builder.Environment.IsProduction();
-                options.SaveToken = true;
-                options.TokenValidationParameters = new TokenValidationParameters
+                OnMessageReceived = context =>
                 {
-                    ValidateIssuer = true,
-                    ValidIssuer = jwtIssuer,
-                    ValidateAudience = true,
-                    ValidAudience = jwtAudience,
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-                    ValidateLifetime = true
-                };
-                options.Events = new JwtBearerEvents
-                {
-                    OnMessageReceived = context =>
+                    var accessToken = context.Request.Query["access_token"];
+                    var path = context.HttpContext.Request.Path;
+
+                    if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/api/realtime/pos"))
                     {
-                        var accessToken = context.Request.Query["access_token"];
-                        var path = context.HttpContext.Request.Path;
-
-                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/api/realtime/pos"))
-                        {
-                            context.Token = accessToken;
-                        }
-
-                        return Task.CompletedTask;
+                        context.Token = accessToken;
                     }
-                };
-            });
-        }
+
+                    return Task.CompletedTask;
+                }
+            };
+        });
 
         // Authorization Policies from PermissionConstants
         builder.Services.AddAuthorization(options =>
@@ -119,8 +118,9 @@ public static class SetupExtension
             }
         });
 
-        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ??
-                        builder.Configuration["ConnectionStrings:DefaultConnection"];
+        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException(
+                "Connection string 'DefaultConnection' is not configured. Set it in appsettings, environment variables, or user secrets.");
         builder.Services.AddDbContext<POSContext>(options =>
             options.UseSqlServer(connectionString));
         builder.Services.AddAutoMapper(

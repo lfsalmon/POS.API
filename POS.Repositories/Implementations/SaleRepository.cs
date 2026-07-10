@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using POS.Data.Context;
 using POS.Domain.DTOs;
 using POS.Domain.Models;
+using POS.Domain.Models.enums;
+using POS.Domain.Results;
 using POS.Repositories.Interfaces;
 
 namespace POS.Repositories.Implementations;
@@ -39,6 +41,12 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
             .Include(s => s.Details)
             .FirstOrDefaultAsync(s => s.Id == dto.Id);
         if (sale is null) return null;
+
+        if (sale.Status != SaleStatus.PENDING)
+        {
+            throw new InvalidOperationException(
+                "La venta ya fue pagada o cerrada. No se puede modificar.");
+        }
 
         var incomingVersion = string.IsNullOrEmpty(dto.RowVersion)
             ? null
@@ -81,11 +89,37 @@ public class SaleRepository : GenericRepository<Sale, SaleDto>, ISaleRepository
 
         sale.Status = dto.Status;
         sale.PaymentMethod = dto.PaymentMethod;
+//         sale.Tax = dto.Tax;
+//         sale.Subtotal = sale.Details.Sum(d => d.Subtotal);
+//         sale.Total = sale.Details.Sum(d => d.Subtotal);
+
+        sale.Subtotal = dto.Details?.Sum(x => x.Subtotal) ?? 0;
         sale.Tax = dto.Tax;
-        sale.Subtotal = sale.Details.Sum(d => d.Subtotal);
-        sale.Total = sale.Details.Sum(d => d.Subtotal);
+        sale.Total = sale.Subtotal + sale.Tax;
+        //sale.Details = dto.Details.Select(x=>_mapper.Map<SaleDetail>(x)).ToList();
         await _db.SaveChangesAsync();
 
         return MapToDto(sale);
+    }
+
+    public async Task<PagedResult<SaleDto>> GetPagedFilteredAsync(PaginationParams pagination, DateTime? startDate, DateTime? endDate, string? status)
+    {
+        var query = _db.Sales.AsQueryable();
+
+        if (startDate.HasValue)
+            query = query.Where(s => s.CreatedDate >= startDate.Value);
+        if (endDate.HasValue)
+            query = query.Where(s => s.CreatedDate <= endDate.Value);
+        if (!string.IsNullOrEmpty(status) && Enum.TryParse<SaleStatus>(status, ignoreCase: true, out var saleStatus))
+            query = query.Where(s => s.Status == saleStatus);
+
+        var total = await query.CountAsync();
+        var items = await query
+            .OrderByDescending(s => s.CreatedDate)
+            .Skip((pagination.PageNumber - 1) * pagination.PageSize)
+            .Take(pagination.PageSize)
+            .ToListAsync();
+        var dtos = items.Select(MapToDto).ToList();
+        return new PagedResult<SaleDto>(dtos, pagination.PageNumber, pagination.PageSize, total);
     }
 }

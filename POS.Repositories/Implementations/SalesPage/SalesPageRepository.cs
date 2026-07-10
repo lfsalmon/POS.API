@@ -22,9 +22,9 @@ public class SalesPageRepository: ISalesPageRepository
 
     public async Task<List<Category>> GetCategoryProductsAsync()
     {
-        return _db.Categories
-                    .Include(x=> x.Products)
-                    .ToList();
+        return await _db.Categories
+                    .Include(x => x.Products)
+                    .ToListAsync();
     }
 
 
