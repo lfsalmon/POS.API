@@ -391,21 +391,27 @@ public static class SetupExtension
             }
 
             // Tables
-            if (!context.Tables.Any(t => t.Name != "Default"))
+            var table = new List<Tables>();
+            if (context.Tables.Any(t => t.TableType != TableType.DineIn))
             {
-                var table = new List<Tables>()
+                for (int i = 0; i < 12; i++)
                 {
-                    new Tables{ Name="Mesa 1" , Code="M01", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=200, Y=150 },
-                    new Tables{ Name="Mesa 2" , Code="M02", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=600, Y=100 },
-                    new Tables{ Name="Mesa 3" , Code="M03", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=400, Y=400 },
-                    new Tables{ Name="Mesa 4" , Code="M04", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=800, Y=250 },
-                    new Tables{ Name="Mesa 5" , Code="M05", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=150, Y=350 },
-                    new Tables{ Name="Mesa 6" , Code="M06", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=700, Y=450 },
-                    new Tables{ Name="Mesa 7" , Code="M07", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=300, Y=250 },
-                    new Tables{ Name="Mesa 8" , Code="M08", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=900, Y=150 },
-                    new Tables{ Name="Mesa 9" , Code="M09", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=100, Y=100 },
-                    new Tables{ Name="Mesa 10" , Code="M10", TableStatus=TableStatus.Available, TableType=TableType.DineIn, X=500, Y=300 }
-                };
+                    table.Add(new Tables { Name = $"Mesa {i+1}", Code = $"M0{i+1}", TableStatus = TableStatus.Available, TableType = TableType.DineIn, X = 200, Y = 150 });
+                }
+                
+                
+            }
+
+            if (context.Tables.Any(t => t.TableType != TableType.Barra))
+            {
+                
+                for (int i = 0; i < 10; i++)
+                {
+                    table.Add(new Tables { Name = $"Barra {i + 1}", Code = $"B0{i + 1}", TableStatus = TableStatus.Available, TableType = TableType.Barra, X = 200, Y = 150 });
+                }
+            }
+            if (table.Any())
+            {
                 context.Tables.AddRange(table);
                 context.SaveChanges();
             }
