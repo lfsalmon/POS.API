@@ -54,7 +54,7 @@ public class SaleService : GenericService<Sale, SaleDto>, ISaleService
 
                 //}
                 var nextOrden = dto.Details.Any() ? dto.Details.Max(d => d.Orden) + 1 : 1;
-                foreach (var detail in dto.Details)
+                foreach (var detail in dto.Details.Where(d => d.Orden == 0))
                     detail.Orden = nextOrden;
 
                 await using var transaction = await _db.Database.BeginTransactionAsync();
